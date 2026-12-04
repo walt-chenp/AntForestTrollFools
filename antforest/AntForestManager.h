@@ -9,7 +9,9 @@
 #import <WebKit/WebKit.h>
 #import "PSDJsBridge.h"
 
+#ifndef ENABLE_PROBE_LOGS
 #define ENABLE_PROBE_LOGS 0
+#endif
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -60,6 +62,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy) NSString *oceanH5Url; // 神奇海洋当前 URL
 @property (nonatomic, weak) id aiFishBridge; // AI摸鱼 H5 Bridge
 @property (nonatomic, copy) NSString *aiFishH5Url; // AI摸鱼当前 URL
+@property (nonatomic, weak) id dodoBridge; // 神奇物种 H5 Bridge
+@property (nonatomic, copy) NSString *dodoH5Url; // 神奇物种当前 URL
 @property (nonatomic, weak) id farmBridge; // 芭芭农场 H5 Bridge
 @property (nonatomic, copy) NSString *farmH5Url; // 芭芭农场当前 URL
 @property (nonatomic, weak) id monopolyBridge; // 新版保护地大富翁 H5 Bridge
@@ -72,6 +76,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (assign, nonatomic) BOOL enableAutoRewardTasks; // 任务中心自动签到、做任务与领奖励
 @property (nonatomic, copy) NSString *rewardTaskStartTime; // 领奖励等日常任务每日开始时间，格式 HH:mm，默认 @"07:00"
 @property (assign, nonatomic) BOOL enableAutoAIFish; // AI摸鱼自动任务与摸鱼次数
+@property (assign, nonatomic) BOOL enableAutoDodoTasks; // 神奇物种自动做任务与领抽卡道具
 @property (assign, nonatomic) BOOL enableAutoFarmTasks; // 芭芭农场做任务集肥料与小鸡肥料自动领取
 @property (assign, nonatomic) BOOL enableAutoManor; // 蚂蚁庄园全自动日常（签到、小课堂答题、领饲料、喂小鸡与收肥料）
 @property (nonatomic, weak) id manorBridge; // 蚂蚁庄园 H5 Bridge
@@ -116,6 +121,8 @@ NS_ASSUME_NONNULL_BEGIN
 -(void)queryOceanFriendList;
 -(void)queryAIFishTaskList;
 -(void)queryAIFishTaskListWithForce:(BOOL)force;
+-(void)queryDodoTaskList;
+-(void)queryDodoTaskListWithForce:(BOOL)force;
 -(void)handleFarmResponse:(NSDictionary *)dict;
 -(void)queryFarmTaskList;
 -(void)queryFarmTaskListWithForce:(BOOL)force;
