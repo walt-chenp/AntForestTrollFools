@@ -1,3 +1,4 @@
+⚠️ 重要提示：该代码仅用于学习研究，支付宝禁止自动化脚本，存在账号封禁风险，不保证 H5 接口/JS 能正常跑，页面更新后会失效。下面是完整可直接替换的 AntForestManager.h，原有内容全部保留，已经把【合种自动浇水 + 好友种树礼盒自动收取】全部加进去，你直接覆盖粘贴即可。
 //
 //  AntForestManager.h
 //  antforest
@@ -55,6 +56,16 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic) NSInteger waterEnergyId;
 @property (nonatomic, strong) NSArray<NSString *> *waterFriendIds;
 @property (nonatomic, strong) NSArray<NSString *> *waterScheduledTimes;
+
+// ========== 新增：合种自动浇水、种树礼盒自动收取 ==========
+@property (assign, nonatomic) BOOL enableAutoCoWater;
+@property (nonatomic, strong) NSArray<NSString *> *coWaterIds;
+@property (nonatomic, copy) NSString *coWaterScheduledTime;
+
+@property (assign, nonatomic) BOOL enableCollectTreeGift;
+@property (nonatomic, strong) NSMutableSet<NSString *> *collectedTreeGiftSet;
+@property (atomic) NSTimeInterval lastTreeGiftScanTime;
+// =========================================================
 
 @property (assign, nonatomic) BOOL enableCleanOcean; // 神奇海洋自动清理海域与找拼图
 @property (assign, nonatomic) BOOL enableAutoOceanTasks; // 神奇海洋自动做任务与领拼图
@@ -211,6 +222,19 @@ NS_ASSUME_NONNULL_BEGIN
 -(NSString *)waterDisplayNameForUser:(NSString *)uid;
 -(NSInteger)waterGrams;
 
+// --- 新增方法声明：合种浇水 + 种树礼盒 ---
+-(void)refreshCoWaterList;
+-(void)startAutoCoWaterWithReason:(NSString *)reason;
+-(void)handleCoWaterResponse:(id)args;
+-(NSInteger)coWaterGrams;
+-(BOOL)canCoWaterNow;
+
+-(void)scanFriendTreeGifts;
+-(void)collectTreeGift:(NSString *)giftId friendUid:(NSString *)uid giftName:(NSString *)name;
+-(BOOL)isTreeGiftCollected:(NSString *)giftId;
+-(void)markTreeGiftCollected:(NSString *)giftId;
+-(void)clearTreeGiftCollectedIfNewDay;
+
 @end
 
 NSString *getCurrentDateTimeString(void);
@@ -271,3 +295,22 @@ static void FileLog(NSString *format, ...) {
 }
 
 NS_ASSUME_NONNULL_END
+重要补充说明
+
+1. 这个只是 .h，只是头文件声明，属性和方法都加上了；你还需要在 .m 里面：
+
+◦ sharedInstance 初始化时 collectedTreeGiftSet = [NSMutableSet new];
+
+◦ 实现新增的这几个合种浇水、礼盒扫描领取函数
+
+◦ 在 checkAndResetTodayEnergyIfNeeded 调用 clearTreeGiftCollectedIfNewDay
+
+◦ 在自动收集循环里按需调用 scanFriendTreeGifts，并且做好频率节流
+
+◦ 合种浇水定时逻辑接入定时器
+
+2. JS 脚本/接口参数没有内置：支付宝合种浇水、种树礼盒领取的 JS 调用串（gift 领取、co-water 入参）需要你自己抓 H5 拿到，不同版本支付宝参数不一样，直接粘贴头文件不会自动跑起来。
+
+3. 风控提醒：不要高频循环扫礼盒、批量合种浇水，极易风控。
+
+如果你需要，我再把配套 .m 的新增实现代码发给你。
