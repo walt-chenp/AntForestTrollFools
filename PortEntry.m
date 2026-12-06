@@ -567,8 +567,8 @@ static void installEnergyRainCollector(id controller) {
     }
     
     NSString *script = @"(()=>{"
-        "if(window.__antForestRainCollectorHook===5)return 'already installed';"
-        "window.__antForestRainCollectorHook=5;"
+        "if(window.__antForestRainCollectorHook===6)return 'already installed';"
+        "window.__antForestRainCollectorHook=6;"
         "const state={frames:{}};"
         "const parseStride=(f,stride)=>{"
             "const v=stride/4,a=[];"
@@ -581,17 +581,25 @@ static void installEnergyRainCollector(id controller) {
             "}"
             "return a;"
         "};"
-        "const rects=(d)=>{"
+        "const detectAndParse=(d)=>{"
             "try{"
                 "const b=d instanceof ArrayBuffer?d:d.buffer;"
-                "if(!b)return[];"
-                "const o=d.byteOffset||0;if(o%4!==0)return[];"
-                "const len=Math.floor(d.byteLength/4);if(len<20)return[];"
+                "if(!b)return{stride:0,boxes:[]};"
+                "const o=d.byteOffset||0;if(o%4!==0)return{stride:0,boxes:[]};"
+                "const len=Math.floor(d.byteLength/4);if(len<20)return{stride:0,boxes:[]};"
                 "const f=new Float32Array(b,o,len);"
-                "if(d.byteLength%96===0){const a=parseStride(f,24);if(a.length)return a;}"
-                "if(d.byteLength%80===0){const a=parseStride(f,20);if(a.length)return a;}"
-                "return parseStride(f,24);"
-            "}catch(_){return[];}"
+                "const can24=(d.byteLength%96===0),can20=(d.byteLength%80===0);"
+                "if(can24&&can20){"
+                    "const looks20=(Number.isFinite(f[5])&&f[5]>100&&Number.isFinite(f[6])&&Math.abs(f[6])<1);"
+                    "const looks24=(Number.isFinite(f[6])&&f[6]>100&&Number.isFinite(f[7])&&Math.abs(f[7])<1);"
+                    "if(looks20&&!looks24){const a=parseStride(f,20);if(a.length)return{stride:20,boxes:a};}"
+                    "if(looks24&&!looks20){const a=parseStride(f,24);if(a.length)return{stride:24,boxes:a};}"
+                "}"
+                "if(can20&&!can24){const a=parseStride(f,20);if(a.length)return{stride:20,boxes:a};}"
+                "if(can24){const a=parseStride(f,24);if(a.length)return{stride:24,boxes:a};}"
+                "if(can20){const a=parseStride(f,20);if(a.length)return{stride:20,boxes:a};}"
+                "return{stride:0,boxes:[]};"
+            "}catch(_){return{stride:0,boxes:[]};}"
         "};"
         "const dispatchTouch=(el,type,t,active)=>{"
             "try{"
@@ -626,11 +634,14 @@ static void installEnergyRainCollector(id controller) {
         "};"
         "const processWebGL=(ctx,data)=>{"
             "try{"
-                "const el=ctx&&ctx.canvas;if(!el||!data||data.byteLength<192)return;"
+                "const el=ctx&&ctx.canvas;if(!el||!data||data.byteLength<160)return;"
                 "const rect=el.getBoundingClientRect();if(!rect||rect.width<180||rect.height<180)return;"
-                "const raw=rects(data);if(!raw||!raw.length)return;"
-                "const scaleX=(el.width&&rect.width)?(rect.width/el.width):1;"
-                "const scaleY=(el.height&&rect.height)?(rect.height/el.height):1;"
+                "const parsed=detectAndParse(data);const raw=parsed.boxes;if(!raw||!raw.length)return;"
+                "let maxRawX=0,maxRawY=0;"
+                "for(const q of raw){if(q.x+q.w>maxRawX)maxRawX=q.x+q.w;if(q.y+q.h>maxRawY)maxRawY=q.y+q.h;}"
+                "const needScale=(el.width>0&&rect.width>0&&maxRawX>rect.width*1.15)||(el.height>0&&rect.height>0&&maxRawY>rect.height*1.15);"
+                "const scaleX=needScale?(rect.width/el.width):1;"
+                "const scaleY=needScale?(rect.height/el.height):1;"
                 "const maxX=rect.left+rect.width-8,maxY=rect.top+rect.height-20;"
                 "const cur=[];"
                 "for(const q of raw){"
@@ -672,7 +683,7 @@ static void installEnergyRainCollector(id controller) {
         "};"
         "hookGL(window.WebGLRenderingContext&&WebGLRenderingContext.prototype);"
         "hookGL(window.WebGL2RenderingContext&&WebGL2RenderingContext.prototype);"
-        "return 'installed_v5';"
+        "return 'installed_v6';"
     "})()";
     
     void (*runJavaScript)(id, SEL, NSString *, void (^)(id, NSError *)) = (void *)objc_msgSend;
@@ -702,7 +713,7 @@ static void installEnergyRainCollector(id controller) {
                 "const r=c.getBoundingClientRect();"
                 "return i+':'+c.width+'x'+c.height+'@'+Math.round(r.left)+','+Math.round(r.top)+','+Math.round(r.width)+'x'+Math.round(r.height);"
             "});"
-            "const out=JSON.stringify({sub:P.sub,buf:P.buf,d2d:P.d2d,canvases:P.canvases,samples:P.samples.slice(0,4),d2dSamples:P.d2dSamples.slice(0,4)});"
+            "const out=JSON.stringify({href:location.href,sub:P.sub,buf:P.buf,d2d:P.d2d,canvases:P.canvases,samples:P.samples.slice(0,4),d2dSamples:P.d2dSamples.slice(0,4)});"
             "P.sub=0;P.buf=0;P.d2d=0;P.samples=[];P.d2dSamples=[];"
             "return out;"
         "};"
@@ -2057,11 +2068,11 @@ static void installEarnEnergyCollector(id controller) {
     [self.view addSubview:grabber];
     UILabel *versionLabel = [[UILabel alloc] init];
 #if ENABLE_RAIN_CANVAS_PROBE
-    versionLabel.text = @"当前版本：v3.2.9 能量雨画布探针版";
+    versionLabel.text = @"当前版本：v3.2.10 能量雨画布探针版";
 #elif ENABLE_PROBE_LOGS
-    versionLabel.text = @"当前版本：v3.2.9 能量雨探针版";
+    versionLabel.text = @"当前版本：v3.2.10 能量雨探针版";
 #else
-    versionLabel.text = @"当前版本：v3.2.9 正式版";
+    versionLabel.text = @"当前版本：v3.2.10 正式版";
 #endif
     versionLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightRegular];
     versionLabel.textColor = [UIColor systemGray2Color];

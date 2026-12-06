@@ -10,7 +10,7 @@
 
 ## 效果图
 
-| 收取记录面板（v3.2.9 正式版） | 功能设置面板 |
+| 收取记录面板（v3.2.10 正式版） | 功能设置面板 |
 | :---: | :---: |
 | ![收取记录面板](docs/ui-preview.png) | ![功能设置面板](docs/ui-settings.png) |
 
@@ -39,17 +39,15 @@
 - 收取日志：最新记录显示在顶部；保留开关状态、本轮扫描开始/结束、浇水赠能、好友浇水和成功收取结果，并区分自己与好友能量。
 - 能量统计：今日显示 g；累计满 1,000 g 后按两位小数换算为 kg；收取成功回包会去重计入统计。
 
-> v3.2.9 正式版：iOS 15 及以上请使用 [`AntForestPort-v3.2.9.dylib`](build/AntForestPort-v3.2.9.dylib)；iOS 14 请使用独立兼容包 [`AntForestPort-v3.2.9-iOS14.dylib`](build/AntForestPort-v3.2.9-iOS14.dylib)。全面适配新版支付宝能量雨（修复进入卡在「稍等片刻...」并升级至新版 24-float WebGL 顶点精准秒收引擎，兼容 Pro Max 等全屏机型），新增 **神奇物种（自动任务）** 独立开关与任务奖励全自动调度，并保留每日零点统计归零、早间 07:00~07:30 极速收取与全段位 PK 榜稳定翻页。产物均为 `arm64 + arm64e` 通用 dylib。
+> v3.2.10 正式版：iOS 15 及以上请使用 [`AntForestPort-v3.2.10.dylib`](build/AntForestPort-v3.2.10.dylib)；iOS 14 请使用独立兼容包 [`AntForestPort-v3.2.10-iOS14.dylib`](build/AntForestPort-v3.2.10-iOS14.dylib)。全面实现支付宝新旧双入口能量雨（森林广场新版 `energyRain.html` 与领奖励页旧版 `68687791`）全自动识别与自适应坐标换算，双入口全屏雨滴露头即秒收、零漏滴，并包含 **神奇物种（自动任务）**、每日零点统计归零、早间 07:00~07:30 极速收取与全段位 PK 榜稳定翻页。产物均为 `arm64 + arm64e` 通用 dylib。
 
-## v3.2.9 正式版更新说明
+## v3.2.10 正式版更新说明
 
-- **🌧 全面适配新版支付宝能量雨（彻底修复卡在「稍等片刻...」+ 雨滴一冒头即秒收）**：
-  - **补全新版能量雨 `appId=2060090000368899` 与页面 URL 隔离**：修复新版支付宝迁移能量雨路径后 `portTransformResponseData` 漏判能量雨，并将数值型 `userEnergy` 当作字典下标访问导致回包中断卡死的问题；同时对 `userEnergy`/`userBaseInfo` 与 Bridge 响应解析增加全量类型安全校验与异常兜底；
-  - **升级新版能量雨 WebGL 24-float（96 字节/图元）精准秒收引擎**：精准解析新版 6-float/顶点（`x, y, u, v, color, texId`）渲染缓冲区（同时向后兼容旧版 20-float/80 字节格式），动态追踪当前活跃渲染画布并按 `rect.width / el.width` 自动换算屏幕逻辑坐标，Pro Max 等大屏机型同样 1:1 精准全收、零漏滴。
-- **🐾 新增「神奇物种（自动任务）」模块**：
-  - **功能设置独立开关与页面感知**：在「功能设置」面板新增「神奇物种（自动任务）」开关，自动识别 `appId=68687886`（`180020380000000108`）并绑定 `dodoBridge`，同时支持日常巡航静默拉取 `ANTDODO_TASK`；
-  - **全量嵌套任务解析与安全调度**：支持解析神奇物种 `data.taskGroupInfoList` 嵌套任务列表，自动领取已达成奖励（如「连续访问并主动抽卡7天」），自动按倒计时完成安全浏览/体验任务（如「绿色回收」「去乐园看看」「限时游戏浏览」等），并自动跳过桌面组件、送卡、帮抽卡与付费招募类手动任务。
-- 🏷️ 控制板版本号规范更新：控制板主标题下正式更新为 `当前版本：v3.2.9 正式版`。
+- **🌧 能量雨新旧双入口全自动识别与全屏秒收（修复领奖励页入口右半屏漏收）**：
+  - **新旧渲染引擎双步长精准区分**：自动根据顶点数据特征与缓冲区字节步长精准识别「森林广场」新版能量雨（`energyRain.html`，24-float / 96 字节/图元）与「领奖励页面」旧版能量雨（`68687791`，20-float / 80 字节/图元），即使缓冲区长度同时是 80 与 96 的公倍数（如 480 / 960 / 1920 / 2400）也能 100% 精准判别；
+  - **自适应坐标系缩放（兼容全尺寸 iPhone 与 Pro Max）**：通过实际顶点跨度 `maxRawX > rect.width * 1.15` 自动判定是否需要 `rect.width / el.width` 缩放——新版物理坐标系（`750×1626`）自动 1:1 换算，旧版 CSS 逻辑坐标系（`393×851.5`）保持 `scale=1`，彻底修复旧版入口右半屏坐标偏移漏收问题。
+- **🐾 保留 v3.2.9 全部新特性**：包含新版支付宝能量雨卡在「稍等片刻...」彻底修复、`userEnergy` 全量类型安全校验与「神奇物种（自动任务）」独立开关。
+- 🏷️ 控制板版本号规范更新：控制板主标题下正式更新为 `当前版本：v3.2.10 正式版`。
 
 ## 使用限制
 
@@ -57,13 +55,13 @@
 
 ## iOS 14 独立版本
 
-- iOS 14 请使用独立包 `AntForestPort-v3.2.9-iOS14.dylib`；该兼容包包含 v3.2.9 正式全部功能，不替代 iOS 15+ 的标准包。
+- iOS 14 请使用独立包 `AntForestPort-v3.2.10-iOS14.dylib`；该兼容包包含 v3.2.10 正式全部功能，不替代 iOS 15+ 的标准包。
 - 该包移除了 iOS 15 才提供的 `UISheetPresentationControllerDetent` 与 `customDetent` 引用，面板使用 iOS 14 可用的标准 PageSheet。
 - 已在 iPhone 12 Pro Max、iOS 14.2.1、支付宝 12.12.10、TrollFools 环境完成注入与功能验证。
 
 ## 使用说明
 
-1. 使用巨魔注入器 TrollFools 注入 [`AntForestPort-v3.2.9.dylib`](build/AntForestPort-v3.2.9.dylib) 到支付宝。
+1. 使用巨魔注入器 TrollFools 注入 [`AntForestPort-v3.2.10.dylib`](build/AntForestPort-v3.2.10.dylib) 到支付宝。
 2. 注入前移除旧的 `AntForestProbe.dylib` 或旧版插件，避免两个 dylib 同时 Hook 同一方法。
 3. 完全杀掉并重开支付宝，进入蚂蚁森林。
 4. 点击右侧叶子按钮；需要调整位置时，直接拖动叶子图标。静置约 2 秒后叶子会自动贴边缩小；左侧向右滑、右侧向左滑可再次展开。
@@ -93,7 +91,7 @@ TrollStore 与 TrollFools 解决的是安装、签名绕过和向目标 App 注�
 
 后台使用步骤：
 
-1. 使用 TrollFools 同时向支付宝注入 `AntForestPort-v3.2.9.dylib` 和 `ImmortalizerJailed.dylib`。
+1. 使用 TrollFools 同时向支付宝注入 `AntForestPort-v3.2.10.dylib` 和 `ImmortalizerJailed.dylib`。
 2. 完全杀掉并重新打开支付宝，进入蚂蚁森林首页。
 3. 点击叶子按钮，在收取记录面板中开启“自动收取”。
 4. 点击 ImmortalizerJailed 的浮动按钮启用保活。
@@ -115,7 +113,7 @@ TrollStore 与 TrollFools 解决的是安装、签名绕过和向目标 App 注�
 | 项目 | 当前状态 |
 | --- | --- |
 | CPU 架构 | A11 及以下使用 `arm64`；A12 及以上使用 `arm64e` |
-| iOS | 标准 v3.2.9 包支持 iOS 15 及以上；iOS 14 继续使用独立 `AntForestPort-v3.2.9-iOS14.dylib` |
+| iOS | 标准 v3.2.10 包支持 iOS 15 及以上；iOS 14 继续使用独立 `AntForestPort-v3.2.10-iOS14.dylib` |
 | 屏幕尺寸 | 使用 Auto Layout；标准版、Plus、Pro、Pro Max 均应自适应 |
 | 非越狱 | 需要巨魔商店 TrollStore 与巨魔注入器 TrollFools 都支持目标系统 |
 | 越狱 | 可手动注入 dylib；暂未提供 rootful/rootless `.deb` 包 |
@@ -153,13 +151,13 @@ TrollStore 与 TrollFools 解决的是安装、签名绕过和向目标 App 注�
 DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer make
 ```
 
-本地 v3.2.9 正式产物位于 `build/AntForestPort-v3.2.9.dylib` 与 `build/AntForestPort-v3.2.9-iOS14.dylib`。
+本地 v3.2.10 正式产物位于 `build/AntForestPort-v3.2.10.dylib` 与 `build/AntForestPort-v3.2.10-iOS14.dylib`。
 
-GitHub Release 的通用 dylib 按 `AntForestPort-v3.2.9.dylib` 命名。
+GitHub Release 的通用 dylib 按 `AntForestPort-v3.2.10.dylib` 命名。
 
 ## 开发分支约定
 
-- `main`：正式主干分支与发布线（当前为 v3.2.9 正式版）。
+- `main`：正式主干分支与发布线（当前为 v3.2.10 正式版）。
 - `release/v2.8.3-1`：上一正式维护线。
 - `release/v2.8.3-1-ios14`：iOS 14 独立兼容构建，单独发布，不影响 iOS 15+ 正式包。
 - `feature/earn-energy-probe`：保留“赚能量”玩法的实验与诊断记录；已验证的自动点击逻辑已合入正式开发线。
