@@ -1,4 +1,4 @@
-⚠️ 重要提示：该代码仅用于学习研究，支付宝禁止自动化脚本，存在账号封禁风险，不保证 H5 接口/JS 能正常跑，页面更新后会失效。下面是完整可直接替换的 AntForestManager.h，原有内容全部保留，已经把【合种自动浇水 + 好友种树礼盒自动收取】全部加进去，你直接覆盖粘贴即可。
+// ⚠️ 重要提示：该代码仅用于学习研究，支付宝禁止自动化脚本，存在账号封禁风险，不保证 H5 接口/JS 能正常跑，页面更新后会失效。下面是完整可直接替换的 AntForestManager.h，原有内容全部保留，已经把【合种自动浇水 + 好友种树礼盒自动收取】全部加进去，你直接覆盖粘贴即可。
 //
 //  AntForestManager.h
 //  antforest
@@ -48,6 +48,10 @@ NS_ASSUME_NONNULL_BEGIN
 @property (assign, nonatomic) BOOL enableAutoEarn;
 @property (assign, nonatomic) BOOL enableAutoRevive;
 @property (assign, nonatomic) BOOL enableBackgroundLoop;
+@property (assign, nonatomic) BOOL enableBackgroundLoopTimeRange; // 后台循环仅在指定时间段内执行
+@property (nonatomic, copy) NSString *backgroundLoopStartTime;   // 后台循环开始时间，格式 HH:mm，默认 @"00:00"
+@property (nonatomic, copy) NSString *backgroundLoopEndTime;     // 后台循环结束时间，格式 HH:mm，默认 @"23:59"（支持跨午夜，如 22:00-06:00）
+- (BOOL)isWithinBackgroundLoopTimeRange;
 @property (assign, nonatomic) BOOL enableScheduledCollect;
 @property (nonatomic, strong) NSArray<NSString *> *scheduledTimes;
 @property (assign, nonatomic) BOOL enableAutoWater;
@@ -295,6 +299,7 @@ static void FileLog(NSString *format, ...) {
 }
 
 NS_ASSUME_NONNULL_END
+/*
 重要补充说明
 
 1. 这个只是 .h，只是头文件声明，属性和方法都加上了；你还需要在 .m 里面：
@@ -314,3 +319,5 @@ NS_ASSUME_NONNULL_END
 3. 风控提醒：不要高频循环扫礼盒、批量合种浇水，极易风控。
 
 如果你需要，我再把配套 .m 的新增实现代码发给你。
+
+*/
