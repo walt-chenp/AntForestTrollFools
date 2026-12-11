@@ -55,6 +55,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic) NSInteger waterEnergyId;
 @property (nonatomic, strong) NSArray<NSString *> *waterFriendIds;
 @property (nonatomic, strong) NSArray<NSString *> *waterScheduledTimes;
+@property (nonatomic, strong) NSArray<NSString *> *energyRainGrantFriends; // 能量雨赠送好友名单（方式B：仅赠送已选好友）
 
 @property (assign, nonatomic) BOOL enableCleanOcean; // 神奇海洋自动清理海域与找拼图
 @property (assign, nonatomic) BOOL enableAutoOceanTasks; // 神奇海洋自动做任务与领拼图
@@ -79,6 +80,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (assign, nonatomic) BOOL enableAutoDodoTasks; // 神奇物种自动做任务与领抽卡道具
 @property (assign, nonatomic) BOOL enableAutoFarmTasks; // 芭芭农场做任务集肥料与小鸡肥料自动领取
 @property (assign, nonatomic) BOOL enableAutoManor; // 蚂蚁庄园全自动日常（签到、小课堂答题、领饲料、喂小鸡与收肥料）
+@property (assign, nonatomic) BOOL enableAutoEcoLife; // 光盘行动与绿色生活打卡（森林首页后台纯 RPC）
 @property (nonatomic, weak) id manorBridge; // 蚂蚁庄园 H5 Bridge
 @property (nonatomic, copy) NSString *manorH5Url; // 蚂蚁庄园当前 URL
 @property (nonatomic, copy) NSString *lastManorFarmId; // 庄园 ID
@@ -118,11 +120,19 @@ NS_ASSUME_NONNULL_BEGIN
 -(void)cleanMyOcean;
 -(void)cleanMyOceanThoroughly;
 -(void)scanOceanForFriends:(NSArray<NSString *> *)friendIds;
+-(void)runBackgroundEnergyRainWithForce:(BOOL)force;
+-(void)runBackgroundWhackMoleWithForce:(BOOL)force;
+-(void)runBackgroundEcoLifeWithForce:(BOOL)force;
+-(void)handleEnergyRainRpcResponse:(id)args respId:(NSString *)respId;
+-(void)handleWhackMoleRpcResponse:(id)args respId:(NSString *)respId;
+-(void)handleEcoLifeRpcResponse:(id)args respId:(NSString *)respId;
 -(void)queryOceanFriendList;
 -(void)queryAIFishTaskList;
 -(void)queryAIFishTaskListWithForce:(BOOL)force;
 -(void)queryDodoTaskList;
 -(void)queryDodoTaskListWithForce:(BOOL)force;
+-(void)queryLeyuanTaskList;
+-(void)queryLeyuanTaskListWithForce:(BOOL)force;
 -(void)handleFarmResponse:(NSDictionary *)dict;
 -(void)queryFarmTaskList;
 -(void)queryFarmTaskListWithForce:(BOOL)force;
