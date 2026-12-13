@@ -21,6 +21,7 @@ NS_ASSUME_NONNULL_BEGIN
 + (NSLock*)sharedLock;
 + (NSString *)extractNameFromDictionary:(NSDictionary *)dict;
 + (NSString *)extractUserIdFromDictionary:(NSDictionary *)dict;
++ (nullable NSString *)extractAvatarURLFromDictionary:(NSDictionary *)dict;
 
 @property(nonatomic,strong,nullable) PSDJsBridge* jsBridge;
 // 领奖励/寻宝页专用桥接；若未独立打开则兜底复用森林首页桥接。
@@ -56,6 +57,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, strong) NSArray<NSString *> *waterFriendIds;
 @property (nonatomic, strong) NSArray<NSString *> *waterScheduledTimes;
 @property (nonatomic, strong) NSArray<NSString *> *energyRainGrantFriends; // 能量雨赠送好友名单（方式B：仅赠送已选好友）
+@property (nonatomic, strong) NSArray<NSString *> *manorHireFriendIds; // 蚂蚁庄园手动指定雇佣好友名单（为空时自动从庄园好友榜雇佣）
 
 @property (assign, nonatomic) BOOL enableCleanOcean; // 神奇海洋自动清理海域与找拼图
 @property (assign, nonatomic) BOOL enableAutoOceanTasks; // 神奇海洋自动做任务与领拼图
@@ -160,6 +162,7 @@ NS_ASSUME_NONNULL_BEGIN
 -(void)closeManorTaskPanelOnWebView;
 -(void)enterManorFarm;
 -(void)checkAndRunManorAutomations;
+-(void)runManorBackgroundMonitor;
 -(void)signManorDaily;
 -(void)answerManorClassroomQuestion;
 -(void)runManorTasks;
@@ -219,6 +222,10 @@ NS_ASSUME_NONNULL_BEGIN
 -(void)startLaunchWateringThenCollect;
 -(void)handleWaterResponse:(id)args;
 -(NSString *)waterDisplayNameForUser:(NSString *)uid;
+-(NSString *)friendDisplayNameForUser:(NSString *)uid;
+-(nullable NSString *)avatarURLForUser:(NSString *)uid;
+-(void)ensureFriendProfilesLoaded;
+-(void)mergeContactInfo:(NSDictionary *)info forUserId:(NSString *)uid;
 -(NSInteger)waterGrams;
 
 @end

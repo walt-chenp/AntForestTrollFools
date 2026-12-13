@@ -1112,9 +1112,17 @@ static void installEarnEnergyCollector(id controller) {
 @interface AntForestSettingsPanel : UIViewController
 @property (nonatomic, strong) UIButton *rewardButton;
 @property (nonatomic, strong) UIButton *rainGrantButton;
+@property (nonatomic, strong) UIButton *manorHireButton;
 @end
 
 @interface AntForestRainGrantPanel : UIViewController <UITableViewDataSource, UITableViewDelegate, UISearchResultsUpdating>
+@property (nonatomic, strong) UITableView *tableView;
+@property (nonatomic, strong) NSArray<NSString *> *friendIds;
+@property (nonatomic, strong) NSArray<NSString *> *filteredFriendIds;
+@property (nonatomic, strong) UISearchController *searchController;
+@end
+
+@interface AntForestManorHirePanel : UIViewController <UITableViewDataSource, UITableViewDelegate, UISearchResultsUpdating>
 @property (nonatomic, strong) UITableView *tableView;
 @property (nonatomic, strong) NSArray<NSString *> *friendIds;
 @property (nonatomic, strong) NSArray<NSString *> *filteredFriendIds;
@@ -1139,7 +1147,13 @@ static void installEarnEnergyCollector(id controller) {
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor = UIColor.systemBackgroundColor;
-    UILabel *title = [[UILabel alloc] init]; title.text = @"后台循环间隔"; title.font = [UIFont boldSystemFontOfSize:22]; title.translatesAutoresizingMaskIntoConstraints = NO;
+    UIButton *backButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [backButton setTitle:@"返回" forState:UIControlStateNormal];
+    backButton.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightRegular];
+    backButton.translatesAutoresizingMaskIntoConstraints = NO;
+    [backButton addAction:[UIAction actionWithHandler:^(__unused UIAction *action) { [self dismissViewControllerAnimated:YES completion:nil]; }] forControlEvents:UIControlEventTouchUpInside];
+    UILabel *title = [[UILabel alloc] init]; title.text = @"后台循环间隔"; title.font = [UIFont boldSystemFontOfSize:20]; title.translatesAutoresizingMaskIntoConstraints = NO;
+    UILabel *hint = [[UILabel alloc] init]; hint.text = @"每隔设定时长自动巡检收能量、照看蚂蚁庄园并执行日常任务（需保持在森林页或配合真后台保活）"; hint.font = [UIFont systemFontOfSize:13]; hint.textColor = UIColor.secondaryLabelColor; hint.numberOfLines = 0; hint.textAlignment = NSTextAlignmentCenter; hint.translatesAutoresizingMaskIntoConstraints = NO;
     UISlider *slider = [[UISlider alloc] init]; slider.minimumValue = 1; slider.maximumValue = 60; slider.value = [NSUserDefaults.standardUserDefaults integerForKey:@"backgroundIntervalMinutes"] ?: 5; slider.translatesAutoresizingMaskIntoConstraints = NO;
     UILabel *value = [[UILabel alloc] init]; value.font = [UIFont systemFontOfSize:18 weight:UIFontWeightSemibold]; value.textColor = [UIColor colorWithRed:0.07 green:0.31 blue:0.18 alpha:1.0]; value.translatesAutoresizingMaskIntoConstraints = NO;
     void (^update)(void) = ^{ value.text = [NSString stringWithFormat:@"%d 分钟", (int)lroundf(slider.value)]; };
@@ -1147,10 +1161,12 @@ static void installEarnEnergyCollector(id controller) {
     [slider addAction:[UIAction actionWithHandler:^(__unused UIAction *action) { slider.value = roundf(slider.value); update(); }] forControlEvents:UIControlEventValueChanged];
     UIButton *save = [UIButton buttonWithType:UIButtonTypeSystem]; [save setTitle:@"保存" forState:UIControlStateNormal]; save.titleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold]; save.translatesAutoresizingMaskIntoConstraints = NO;
     [save addAction:[UIAction actionWithHandler:^(__unused UIAction *action) { NSInteger minutes = lroundf(slider.value); AntForestManager *manager = AntForestManager.sharedInstance; manager.collectInterval = minutes * 60; [NSUserDefaults.standardUserDefaults setInteger:minutes forKey:@"backgroundIntervalMinutes"]; if (manager.enableAutoCollect && manager.enableBackgroundLoop) [manager startAutoCollectTimerWithInterval:manager.collectInterval]; [self dismissViewControllerAnimated:YES completion:nil]; }] forControlEvents:UIControlEventTouchUpInside];
-    [self.view addSubview:title]; [self.view addSubview:slider]; [self.view addSubview:value]; [self.view addSubview:save];
+    [self.view addSubview:backButton]; [self.view addSubview:title]; [self.view addSubview:hint]; [self.view addSubview:slider]; [self.view addSubview:value]; [self.view addSubview:save];
     [NSLayoutConstraint activateConstraints:@[
-        [title.topAnchor constraintEqualToAnchor:self.view.topAnchor constant:28], [title.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
-        [value.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:20], [value.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
+        [title.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:20], [title.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
+        [backButton.centerYAnchor constraintEqualToAnchor:title.centerYAnchor], [backButton.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:20],
+        [hint.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:12], [hint.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:24], [hint.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-24],
+        [value.topAnchor constraintEqualToAnchor:hint.bottomAnchor constant:18], [value.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
         [slider.topAnchor constraintEqualToAnchor:value.bottomAnchor constant:20], [slider.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:28], [slider.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-28],
         [save.topAnchor constraintEqualToAnchor:slider.bottomAnchor constant:24], [save.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
     ]];
@@ -1481,7 +1497,7 @@ static void installEarnEnergyCollector(id controller) {
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"开始浇水" style:UIBarButtonItemStyleDone target:self action:@selector(confirmStart)];
     self.searchController = [[UISearchController alloc] initWithSearchResultsController:nil]; self.searchController.searchResultsUpdater = self; self.searchController.obscuresBackgroundDuringPresentation = NO; self.searchController.searchBar.placeholder = @"搜索好友"; self.navigationItem.searchController = self.searchController;
     
-    UIView *options = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 240)];
+    UIView *options = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 300)];
     
     UIView *card1 = [[UIView alloc] init];
     card1.backgroundColor = UIColor.systemBackgroundColor;
@@ -1498,9 +1514,17 @@ static void installEarnEnergyCollector(id controller) {
     UILabel *autoDetail = [[UILabel alloc] init]; autoDetail.text = @"按设定时刻在后台定时浇水"; autoDetail.font = [UIFont systemFontOfSize:12]; autoDetail.textColor = UIColor.secondaryLabelColor; autoDetail.translatesAutoresizingMaskIntoConstraints = NO;
     UISwitch *autoSwitch = [[UISwitch alloc] init]; autoSwitch.on = AntForestManager.sharedInstance.enableAutoWater; [autoSwitch addTarget:self action:@selector(toggleAutoWater:) forControlEvents:UIControlEventValueChanged]; autoSwitch.translatesAutoresizingMaskIntoConstraints = NO;
     
+    UIView *div1b = [[UIView alloc] init]; div1b.backgroundColor = UIColor.systemGray5Color; div1b.translatesAutoresizingMaskIntoConstraints = NO;
+    
+    UILabel *remindLabel = [[UILabel alloc] init]; remindLabel.text = @"提醒对方来收"; remindLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold]; remindLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    UILabel *remindDetail = [[UILabel alloc] init]; remindDetail.text = @"浇水后发送支付宝聊天提醒消息（sendChat=Y）"; remindDetail.font = [UIFont systemFontOfSize:12]; remindDetail.textColor = UIColor.secondaryLabelColor; remindDetail.translatesAutoresizingMaskIntoConstraints = NO;
+    UISwitch *remindSwitch = [[UISwitch alloc] init]; remindSwitch.on = AntForestManager.sharedInstance.waterReminderEnabled; [remindSwitch addTarget:self action:@selector(toggleReminder:) forControlEvents:UIControlEventValueChanged]; remindSwitch.translatesAutoresizingMaskIntoConstraints = NO;
+    
     [card1 addSubview:launchLabel]; [card1 addSubview:launchDetail]; [card1 addSubview:launchSwitch];
     [card1 addSubview:div1];
     [card1 addSubview:autoLabel]; [card1 addSubview:autoDetail]; [card1 addSubview:autoSwitch];
+    [card1 addSubview:div1b];
+    [card1 addSubview:remindLabel]; [card1 addSubview:remindDetail]; [card1 addSubview:remindSwitch];
     
     UIView *card2 = [[UIView alloc] init];
     card2.backgroundColor = UIColor.systemBackgroundColor;
@@ -1537,7 +1561,7 @@ static void installEarnEnergyCollector(id controller) {
         [card1.topAnchor constraintEqualToAnchor:options.topAnchor constant:10],
         [card1.leadingAnchor constraintEqualToAnchor:options.leadingAnchor constant:16],
         [card1.trailingAnchor constraintEqualToAnchor:options.trailingAnchor constant:-16],
-        [card1.heightAnchor constraintEqualToConstant:120],
+        [card1.heightAnchor constraintEqualToConstant:180],
         
         [launchLabel.topAnchor constraintEqualToAnchor:card1.topAnchor constant:12],
         [launchLabel.leadingAnchor constraintEqualToAnchor:card1.leadingAnchor constant:16],
@@ -1557,6 +1581,18 @@ static void installEarnEnergyCollector(id controller) {
         [autoDetail.leadingAnchor constraintEqualToAnchor:autoLabel.leadingAnchor],
         [autoSwitch.centerYAnchor constraintEqualToAnchor:autoLabel.bottomAnchor constant:1],
         [autoSwitch.trailingAnchor constraintEqualToAnchor:card1.trailingAnchor constant:-16],
+        
+        [div1b.topAnchor constraintEqualToAnchor:card1.topAnchor constant:120],
+        [div1b.leadingAnchor constraintEqualToAnchor:card1.leadingAnchor constant:16],
+        [div1b.trailingAnchor constraintEqualToAnchor:card1.trailingAnchor constant:-16],
+        [div1b.heightAnchor constraintEqualToConstant:1],
+        
+        [remindLabel.topAnchor constraintEqualToAnchor:div1b.bottomAnchor constant:10],
+        [remindLabel.leadingAnchor constraintEqualToAnchor:card1.leadingAnchor constant:16],
+        [remindDetail.topAnchor constraintEqualToAnchor:remindLabel.bottomAnchor constant:3],
+        [remindDetail.leadingAnchor constraintEqualToAnchor:remindLabel.leadingAnchor],
+        [remindSwitch.centerYAnchor constraintEqualToAnchor:remindLabel.bottomAnchor constant:1],
+        [remindSwitch.trailingAnchor constraintEqualToAnchor:card1.trailingAnchor constant:-16],
         
         [card2.topAnchor constraintEqualToAnchor:card1.bottomAnchor constant:10],
         [card2.leadingAnchor constraintEqualToAnchor:options.leadingAnchor constant:16],
@@ -1589,17 +1625,145 @@ static void installEarnEnergyCollector(id controller) {
     [self reloadFriends];
 }
 
-- (void)viewWillAppear:(BOOL)animated { [super viewWillAppear:animated]; [self reloadFriends]; }
+static NSCache<NSString *, UIImage *> *portFriendAvatarCache(void) {
+    static NSCache<NSString *, UIImage *> *cache = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        cache = [[NSCache alloc] init];
+        cache.countLimit = 400;
+    });
+    return cache;
+}
+
+static UIImage *portCircularImageFrom(UIImage *source, CGFloat size) {
+    if (!source) return nil;
+    UIGraphicsBeginImageContextWithOptions(CGSizeMake(size, size), NO, 0.0);
+    CGRect rect = CGRectMake(0, 0, size, size);
+    [[UIBezierPath bezierPathWithOvalInRect:rect] addClip];
+    [source drawInRect:rect];
+    UIImage *rounded = UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    return rounded;
+}
+
+static UIImage *portFriendAvatarPlaceholder(void) {
+    static UIImage *placeholder = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        CGFloat size = 34.0;
+        UIGraphicsBeginImageContextWithOptions(CGSizeMake(size, size), NO, 0.0);
+        CGRect rect = CGRectMake(0, 0, size, size);
+        [[UIColor colorWithRed:0.89 green:0.95 blue:0.91 alpha:1.0] setFill];
+        [[UIBezierPath bezierPathWithOvalInRect:rect] fill];
+        UIImage *sym = [UIImage systemImageNamed:@"person.fill"];
+        if (sym) {
+            UIImage *tinted = [sym imageWithTintColor:[UIColor colorWithRed:0.15 green:0.46 blue:0.28 alpha:1.0] renderingMode:UIImageRenderingModeAlwaysOriginal];
+            [tinted drawInRect:CGRectMake(8, 8, size - 16, size - 16)];
+        }
+        placeholder = UIGraphicsGetImageFromCurrentImageContext();
+        UIGraphicsEndImageContext();
+    });
+    return placeholder;
+}
+
+static const void *kPortFriendCellUidKey = &kPortFriendCellUidKey;
+
+static void portConfigureFriendPickerCell(UITableViewCell *cell, NSString *uid, BOOL selected) {
+    AntForestManager *manager = AntForestManager.sharedInstance;
+    NSString *fullName = [manager friendDisplayNameForUser:uid];
+    cell.textLabel.text = fullName.length ? fullName : @"好友";
+    cell.textLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
+    cell.textLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+    cell.accessoryType = selected ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
+    objc_setAssociatedObject(cell, kPortFriendCellUidKey, uid, OBJC_ASSOCIATION_COPY_NONATOMIC);
+    
+    NSString *avatarUrl = [manager avatarURLForUser:uid];
+    if (avatarUrl.length) {
+        UIImage *cached = [portFriendAvatarCache() objectForKey:avatarUrl];
+        if (cached) {
+            cell.imageView.image = cached;
+            return;
+        }
+        cell.imageView.image = portFriendAvatarPlaceholder();
+        NSURL *url = [NSURL URLWithString:avatarUrl];
+        if (url) {
+            __weak UITableViewCell *weakCell = cell;
+            NSString *expectedUid = [uid copy];
+            NSString *cacheKey = [avatarUrl copy];
+            [[[NSURLSession sharedSession] dataTaskWithURL:url completionHandler:^(NSData * _Nullable data, NSURLResponse * _Nullable response, NSError * _Nullable error) {
+                if (error || !data.length) return;
+                UIImage *raw = [UIImage imageWithData:data];
+                UIImage *rounded = portCircularImageFrom(raw, 34.0);
+                if (!rounded) return;
+                [portFriendAvatarCache() setObject:rounded forKey:cacheKey];
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    UITableViewCell *strongCell = weakCell;
+                    if (!strongCell) return;
+                    NSString *currentUid = objc_getAssociatedObject(strongCell, kPortFriendCellUidKey);
+                    if ([currentUid isEqualToString:expectedUid]) {
+                        strongCell.imageView.image = rounded;
+                        [strongCell setNeedsLayout];
+                    }
+                });
+            }] resume];
+            return;
+        }
+    }
+    cell.imageView.image = portFriendAvatarPlaceholder();
+}
+
+static NSArray<NSString *> *portSortedFriendIdsForSelection(NSArray<NSString *> *selectedIds, BOOL includeRankOrder) {
+    AntForestManager *manager = AntForestManager.sharedInstance;
+    NSMutableSet<NSString *> *candidateSet = [NSMutableSet set];
+    for (NSString *uid in manager.friendsRank.allKeys) {
+        if (uid.length && ![uid isEqualToString:manager.myUserId]) [candidateSet addObject:uid];
+    }
+    for (NSString *uid in manager.friendsName.allKeys) {
+        if (uid.length && ![uid isEqualToString:manager.myUserId]) [candidateSet addObject:uid];
+    }
+    for (NSString *uid in selectedIds) {
+        if (uid.length && ![uid isEqualToString:manager.myUserId]) [candidateSet addObject:uid];
+    }
+    NSMutableArray<NSString *> *ids = [NSMutableArray array];
+    for (NSString *uid in candidateSet) {
+        NSString *name = [manager friendDisplayNameForUser:uid];
+        BOOL hasRealName = (name.length > 0 && ![name isEqualToString:@"好友"] && ![name isEqualToString:uid]);
+        if (hasRealName || [selectedIds containsObject:uid] || [manager.friendsRank objectForKey:uid] != nil) {
+            [ids addObject:uid];
+        }
+    }
+    [ids sortUsingComparator:^NSComparisonResult(NSString *a, NSString *b) {
+        BOOL selA = [selectedIds containsObject:a];
+        BOOL selB = [selectedIds containsObject:b];
+        if (selA != selB) return selA ? NSOrderedAscending : NSOrderedDescending;
+        NSString *nameA = [manager friendDisplayNameForUser:a] ?: @"";
+        NSString *nameB = [manager friendDisplayNameForUser:b] ?: @"";
+        BOOL realA = (nameA.length > 0 && ![nameA isEqualToString:@"好友"]);
+        BOOL realB = (nameB.length > 0 && ![nameB isEqualToString:@"好友"]);
+        if (realA != realB) return realA ? NSOrderedAscending : NSOrderedDescending;
+        if (includeRankOrder) {
+            NSInteger rA = manager.friendsRank[a] ? [manager.friendsRank[a] integerValue] : NSIntegerMax;
+            NSInteger rB = manager.friendsRank[b] ? [manager.friendsRank[b] integerValue] : NSIntegerMax;
+            if (rA != rB) return rA < rB ? NSOrderedAscending : NSOrderedDescending;
+        }
+        return [nameA localizedCompare:nameB];
+    }];
+    return ids;
+}
+
+- (void)viewWillAppear:(BOOL)animated { [super viewWillAppear:animated]; [self reloadFriends]; [AntForestManager.sharedInstance ensureFriendProfilesLoaded]; }
 - (void)reloadFriends {
     AntForestManager *manager = AntForestManager.sharedInstance;
-    self.friendIds = [[manager.friendsRank allKeys] filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSString *uid, __unused NSDictionary *bindings) { return uid.length > 0 && ![uid isEqualToString:manager.myUserId]; }]];
-    self.friendIds = [self.friendIds sortedArrayUsingComparator:^NSComparisonResult(NSString *left, NSString *right) { return [manager.friendsRank[left] integerValue] < [manager.friendsRank[right] integerValue] ? NSOrderedAscending : NSOrderedDescending; }];
+    self.friendIds = portSortedFriendIdsForSelection(manager.waterFriendIds, YES);
     [self updateSearchResultsForSearchController:self.searchController];
 }
 - (void)updateSearchResultsForSearchController:(UISearchController *)searchController {
     NSString *query = searchController.searchBar.text.lowercaseString;
     AntForestManager *manager = AntForestManager.sharedInstance;
-    self.filteredFriendIds = query.length ? [self.friendIds filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSString *uid, __unused NSDictionary *bindings) { NSDictionary *c = manager.friendsName[uid]; NSString *name = [AntForestManager extractNameFromDictionary:c] ?: @""; return [name.lowercaseString containsString:query]; }]] : self.friendIds;
+    self.filteredFriendIds = query.length ? [self.friendIds filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSString *uid, __unused NSDictionary *bindings) {
+        NSString *name = [manager friendDisplayNameForUser:uid] ?: @"";
+        return [name.lowercaseString containsString:query];
+    }]] : self.friendIds;
     [self.tableView reloadData];
 }
 - (void)refreshFriends { [AntForestManager.sharedInstance refreshWaterFriends]; }
@@ -1625,14 +1789,57 @@ static void installEarnEnergyCollector(id controller) {
     UIButton *refresh = [UIButton buttonWithType:UIButtonTypeSystem]; refresh.frame = CGRectMake(header.bounds.size.width - 84, 4, 68, 36); refresh.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin; [refresh setTitle:@"刷新" forState:UIControlStateNormal]; refresh.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold]; [refresh addTarget:self action:@selector(refreshFriends) forControlEvents:UIControlEventTouchUpInside];
     [header addSubview:title]; [header addSubview:refresh]; return header;
 }
+- (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath { return 50; }
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"waterFriend"] ?: [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"waterFriend"];
-    NSString *uid = self.filteredFriendIds[indexPath.row]; NSDictionary *contact = AntForestManager.sharedInstance.friendsName[uid]; NSString *name = [AntForestManager extractNameFromDictionary:contact]; cell.textLabel.text = name.length ? name : @"好友"; cell.accessoryType = [AntForestManager.sharedInstance.waterFriendIds containsObject:uid] ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone; return cell;
+    NSString *uid = self.filteredFriendIds[indexPath.row];
+    portConfigureFriendPickerCell(cell, uid, [AntForestManager.sharedInstance.waterFriendIds containsObject:uid]);
+    return cell;
 }
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     NSString *uid = self.filteredFriendIds[indexPath.row]; NSMutableArray *selected = [AntForestManager.sharedInstance.waterFriendIds mutableCopy] ?: NSMutableArray.array; if ([selected containsObject:uid]) [selected removeObject:uid]; else [selected addObject:uid]; AntForestManager.sharedInstance.waterFriendIds = selected; [NSUserDefaults.standardUserDefaults setObject:selected forKey:@"waterFriendIds"]; [tableView deselectRowAtIndexPath:indexPath animated:YES]; [self.tableView reloadData];
 }
 @end
+
+static void portInstallTableHeaderTip(UITableView *tableView, NSString *text) {
+    UIView *tipWrap = [[UIView alloc] initWithFrame:CGRectMake(0, 0, MAX(tableView.bounds.size.width, 320), 60)];
+    tipWrap.backgroundColor = UIColor.clearColor;
+    UILabel *tip = [[UILabel alloc] init];
+    tip.tag = 9901;
+    tip.translatesAutoresizingMaskIntoConstraints = NO;
+    tip.numberOfLines = 0;
+    tip.lineBreakMode = NSLineBreakByWordWrapping;
+    tip.font = [UIFont systemFontOfSize:12];
+    tip.textColor = UIColor.secondaryLabelColor;
+    tip.text = text;
+    [tipWrap addSubview:tip];
+    [NSLayoutConstraint activateConstraints:@[
+        [tip.topAnchor constraintEqualToAnchor:tipWrap.topAnchor constant:10],
+        [tip.leadingAnchor constraintEqualToAnchor:tipWrap.leadingAnchor constant:20],
+        [tip.trailingAnchor constraintEqualToAnchor:tipWrap.trailingAnchor constant:-20],
+        [tip.bottomAnchor constraintEqualToAnchor:tipWrap.bottomAnchor constant:-6],
+    ]];
+    tableView.tableHeaderView = tipWrap;
+}
+
+static void portLayoutTableHeaderTip(UITableView *tableView) {
+    UIView *header = tableView.tableHeaderView;
+    if (!header) return;
+    CGFloat targetWidth = tableView.bounds.size.width;
+    if (targetWidth <= 0) return;
+    UILabel *tip = [header viewWithTag:9901];
+    if ([tip isKindOfClass:UILabel.class]) {
+        tip.preferredMaxLayoutWidth = MAX(100, targetWidth - 40);
+    }
+    CGSize fit = [header systemLayoutSizeFittingSize:CGSizeMake(targetWidth, UILayoutFittingCompressedSize.height)
+                       withHorizontalFittingPriority:UILayoutPriorityRequired
+                             verticalFittingPriority:UILayoutPriorityFittingSizeLevel];
+    CGFloat targetHeight = ceil(fit.height);
+    if (fabs(header.frame.size.width - targetWidth) > 0.5 || fabs(header.frame.size.height - targetHeight) > 0.5) {
+        header.frame = CGRectMake(0, 0, targetWidth, targetHeight);
+        tableView.tableHeaderView = header;
+    }
+}
 
 @implementation AntForestRainGrantPanel
 - (void)viewDidLoad {
@@ -1659,15 +1866,7 @@ static void installEarnEnergyCollector(id controller) {
         [self.tableView.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
     ]];
     
-    UIView *tipWrap = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 56)];
-    UILabel *tip = [[UILabel alloc] initWithFrame:CGRectMake(20, 8, self.view.bounds.size.width - 40, 40)];
-    tip.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    tip.numberOfLines = 2;
-    tip.font = [UIFont systemFontOfSize:12];
-    tip.textColor = UIColor.secondaryLabelColor;
-    tip.text = @"严格仅向下方勾选的好友赠送能量雨机会以获取第 2 场；若未勾选任何好友，则只自动收取自己的第 1 场，绝不误送。";
-    [tipWrap addSubview:tip];
-    self.tableView.tableHeaderView = tipWrap;
+    portInstallTableHeaderTip(self.tableView, @"严格仅向下方勾选的好友赠送能量雨机会以获取第 2 场；若未勾选任何好友，则只自动收取自己的第 1 场，绝不误送。");
     
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(reloadFriends) name:@"WaterFriendListUpdated" object:nil];
     [self reloadFriends];
@@ -1675,44 +1874,22 @@ static void installEarnEnergyCollector(id controller) {
         [AntForestManager.sharedInstance refreshWaterFriends];
     }
 }
-- (void)viewWillAppear:(BOOL)animated { [super viewWillAppear:animated]; [self reloadFriends]; }
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    portLayoutTableHeaderTip(self.tableView);
+}
+- (void)viewWillAppear:(BOOL)animated { [super viewWillAppear:animated]; [self reloadFriends]; [AntForestManager.sharedInstance ensureFriendProfilesLoaded]; }
 - (void)dealloc { [NSNotificationCenter.defaultCenter removeObserver:self]; }
 - (void)reloadFriends {
     AntForestManager *manager = AntForestManager.sharedInstance;
-    NSMutableSet<NSString *> *candidateSet = [NSMutableSet set];
-    for (NSString *uid in manager.friendsRank.allKeys) {
-        if (uid.length && ![uid isEqualToString:manager.myUserId]) [candidateSet addObject:uid];
-    }
-    for (NSString *uid in manager.friendsName.allKeys) {
-        if (uid.length && ![uid isEqualToString:manager.myUserId]) [candidateSet addObject:uid];
-    }
-    for (NSString *uid in manager.energyRainGrantFriends) {
-        if (uid.length && ![uid isEqualToString:manager.myUserId]) [candidateSet addObject:uid];
-    }
-    NSMutableArray<NSString *> *ids = [NSMutableArray array];
-    for (NSString *uid in candidateSet) {
-        NSString *name = [manager waterDisplayNameForUser:uid];
-        BOOL hasRealName = (name.length > 0 && ![name isEqualToString:@"好友"] && ![name isEqualToString:uid]);
-        if (hasRealName || [manager.energyRainGrantFriends containsObject:uid]) {
-            [ids addObject:uid];
-        }
-    }
-    [ids sortUsingComparator:^NSComparisonResult(NSString *a, NSString *b) {
-        BOOL selA = [manager.energyRainGrantFriends containsObject:a];
-        BOOL selB = [manager.energyRainGrantFriends containsObject:b];
-        if (selA != selB) return selA ? NSOrderedAscending : NSOrderedDescending;
-        NSString *nameA = [manager waterDisplayNameForUser:a] ?: a;
-        NSString *nameB = [manager waterDisplayNameForUser:b] ?: b;
-        return [nameA localizedCompare:nameB];
-    }];
-    self.friendIds = ids;
+    self.friendIds = portSortedFriendIdsForSelection(manager.energyRainGrantFriends, NO);
     [self updateSearchResultsForSearchController:self.searchController];
 }
 - (void)updateSearchResultsForSearchController:(UISearchController *)searchController {
     NSString *query = searchController.searchBar.text.lowercaseString;
     AntForestManager *manager = AntForestManager.sharedInstance;
     self.filteredFriendIds = query.length ? [self.friendIds filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSString *uid, __unused NSDictionary *bindings) {
-        NSString *name = [manager waterDisplayNameForUser:uid] ?: @"";
+        NSString *name = [manager friendDisplayNameForUser:uid] ?: @"";
         return [name.lowercaseString containsString:query];
     }]] : self.friendIds;
     [self.tableView reloadData];
@@ -1720,6 +1897,7 @@ static void installEarnEnergyCollector(id controller) {
 - (void)refreshFriends { [AntForestManager.sharedInstance refreshWaterFriends]; }
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView { return 1; }
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section { return self.filteredFriendIds.count; }
+- (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath { return 50; }
 - (CGFloat)tableView:(UITableView *)tableView heightForHeaderInSection:(NSInteger)section { return 46; }
 - (UIView *)tableView:(UITableView *)tableView viewForHeaderInSection:(NSInteger)section {
     UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, tableView.bounds.size.width, 46)];
@@ -1740,9 +1918,7 @@ static void installEarnEnergyCollector(id controller) {
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"rainGrantFriend"] ?: [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"rainGrantFriend"];
     NSString *uid = self.filteredFriendIds[indexPath.row];
-    NSString *name = [AntForestManager.sharedInstance waterDisplayNameForUser:uid];
-    cell.textLabel.text = name.length ? name : @"好友";
-    cell.accessoryType = [AntForestManager.sharedInstance.energyRainGrantFriends containsObject:uid] ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
+    portConfigureFriendPickerCell(cell, uid, [AntForestManager.sharedInstance.energyRainGrantFriends containsObject:uid]);
     return cell;
 }
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
@@ -1752,6 +1928,98 @@ static void installEarnEnergyCollector(id controller) {
     else [selected addObject:uid];
     AntForestManager.sharedInstance.energyRainGrantFriends = selected;
     [NSUserDefaults.standardUserDefaults setObject:selected forKey:@"energyRainGrantFriends"];
+    [tableView deselectRowAtIndexPath:indexPath animated:YES];
+    [self.tableView reloadData];
+}
+@end
+
+@implementation AntForestManorHirePanel
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = @"蚂蚁庄园雇佣好友";
+    self.view.backgroundColor = UIColor.systemGroupedBackgroundColor;
+    self.searchController = [[UISearchController alloc] initWithSearchResultsController:nil];
+    self.searchController.obscuresBackgroundDuringPresentation = NO;
+    self.searchController.searchResultsUpdater = self;
+    self.searchController.searchBar.placeholder = @"搜索好友昵称";
+    self.navigationItem.searchController = self.searchController;
+    self.navigationItem.hidesSearchBarWhenScrolling = NO;
+    self.definesPresentationContext = YES;
+    
+    self.tableView = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStyleInsetGrouped];
+    self.tableView.dataSource = self;
+    self.tableView.delegate = self;
+    self.tableView.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:self.tableView];
+    [NSLayoutConstraint activateConstraints:@[
+        [self.tableView.topAnchor constraintEqualToAnchor:self.view.topAnchor],
+        [self.tableView.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [self.tableView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [self.tableView.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+    ]];
+    
+    portInstallTableHeaderTip(self.tableView, @"支持勾选多位好友作为备选池（最多同时雇 2 只）：将按勾选顺序依次顺延补满空位，被召回后自动补雇；全部不选则自动从庄园好友榜雇佣。");
+    
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(reloadFriends) name:@"WaterFriendListUpdated" object:nil];
+    [self reloadFriends];
+    if (!self.friendIds.count) {
+        [AntForestManager.sharedInstance refreshWaterFriends];
+    }
+}
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    portLayoutTableHeaderTip(self.tableView);
+}
+- (void)viewWillAppear:(BOOL)animated { [super viewWillAppear:animated]; [self reloadFriends]; [AntForestManager.sharedInstance ensureFriendProfilesLoaded]; }
+- (void)dealloc { [NSNotificationCenter.defaultCenter removeObserver:self]; }
+- (void)reloadFriends {
+    AntForestManager *manager = AntForestManager.sharedInstance;
+    self.friendIds = portSortedFriendIdsForSelection(manager.manorHireFriendIds, NO);
+    [self updateSearchResultsForSearchController:self.searchController];
+}
+- (void)updateSearchResultsForSearchController:(UISearchController *)searchController {
+    NSString *query = searchController.searchBar.text.lowercaseString;
+    AntForestManager *manager = AntForestManager.sharedInstance;
+    self.filteredFriendIds = query.length ? [self.friendIds filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSString *uid, __unused NSDictionary *bindings) {
+        NSString *name = [manager friendDisplayNameForUser:uid] ?: @"";
+        return [name.lowercaseString containsString:query];
+    }]] : self.friendIds;
+    [self.tableView reloadData];
+}
+- (void)refreshFriends { [AntForestManager.sharedInstance refreshWaterFriends]; }
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView { return 1; }
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section { return self.filteredFriendIds.count; }
+- (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath { return 50; }
+- (CGFloat)tableView:(UITableView *)tableView heightForHeaderInSection:(NSInteger)section { return 46; }
+- (UIView *)tableView:(UITableView *)tableView viewForHeaderInSection:(NSInteger)section {
+    UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, tableView.bounds.size.width, 46)];
+    UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(20, 7, header.bounds.size.width - 110, 32)];
+    title.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    title.text = [NSString stringWithFormat:@"可雇佣好友（已选 %lu 位）", (unsigned long)AntForestManager.sharedInstance.manorHireFriendIds.count];
+    title.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+    title.textColor = UIColor.secondaryLabelColor;
+    UIButton *refresh = [UIButton buttonWithType:UIButtonTypeSystem];
+    refresh.frame = CGRectMake(header.bounds.size.width - 84, 4, 68, 36);
+    refresh.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
+    [refresh setTitle:@"刷新" forState:UIControlStateNormal];
+    refresh.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
+    [refresh addTarget:self action:@selector(refreshFriends) forControlEvents:UIControlEventTouchUpInside];
+    [header addSubview:title]; [header addSubview:refresh];
+    return header;
+}
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"manorHireFriend"] ?: [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"manorHireFriend"];
+    NSString *uid = self.filteredFriendIds[indexPath.row];
+    portConfigureFriendPickerCell(cell, uid, [AntForestManager.sharedInstance.manorHireFriendIds containsObject:uid]);
+    return cell;
+}
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+    NSString *uid = self.filteredFriendIds[indexPath.row];
+    NSMutableArray *selected = [AntForestManager.sharedInstance.manorHireFriendIds mutableCopy] ?: NSMutableArray.array;
+    if ([selected containsObject:uid]) [selected removeObject:uid];
+    else [selected addObject:uid];
+    AntForestManager.sharedInstance.manorHireFriendIds = selected;
+    [NSUserDefaults.standardUserDefaults setObject:selected forKey:@"manorHireFriendIds"];
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
     [self.tableView reloadData];
 }
@@ -1932,8 +2200,15 @@ static void installEarnEnergyCollector(id controller) {
     UIButton *farmTasks = [self settingsButtonWithTitle:@"芭芭农场（做任务集肥料）" detail:@"森林首页后台自动签到、领小鸡肥与做部分浏览/抽奖任务（进农场可补做更多）" icon:@"leaf.circle.fill" action:nil];
     UISwitch *farmTasksSwitch = [[UISwitch alloc] init]; farmTasksSwitch.on = AntForestManager.sharedInstance.enableAutoFarmTasks; farmTasksSwitch.translatesAutoresizingMaskIntoConstraints = NO; [farmTasksSwitch addTarget:self action:@selector(toggleAutoFarmTasks:) forControlEvents:UIControlEventValueChanged]; [farmTasks addSubview:farmTasksSwitch];
     
-    UIButton *manorTasks = [self settingsButtonWithTitle:@"蚂蚁庄园" detail:@"森林首页后台自动签到、小课堂答题、领饲料、召回/喂鸡、收蛋/收肥、小鸡厨房与雇佣小鸡" icon:@"oval.portrait.fill" action:nil];
+    UIButton *manorTasks = [self settingsButtonWithTitle:@"蚂蚁庄园" detail:@"随后台循环持续监控喂食、召回、驱赶、补雇与收蛋/收肥，活跃期自动签到/答题/厨房/抽抽乐任务/领饲料" icon:@"oval.portrait.fill" action:nil];
     UISwitch *manorTasksSwitch = [[UISwitch alloc] init]; manorTasksSwitch.on = AntForestManager.sharedInstance.enableAutoManor; manorTasksSwitch.translatesAutoresizingMaskIntoConstraints = NO; [manorTasksSwitch addTarget:self action:@selector(toggleAutoManor:) forControlEvents:UIControlEventValueChanged]; [manorTasks addSubview:manorTasksSwitch];
+    
+    NSUInteger manorHireCount = AntForestManager.sharedInstance.manorHireFriendIds.count;
+    NSString *manorHireDetail = manorHireCount > 0
+        ? [NSString stringWithFormat:@"已选 %lu 位好友；支持多选，按顺序顺延补满 2 个打工位（被召回自动补雇）", (unsigned long)manorHireCount]
+        : @"支持多选；未指定时自动从好友榜雇佣，指定后仅按顺序顺延雇佣已选好友";
+    UIButton *manorHire = [self settingsButtonWithTitle:@"蚂蚁庄园雇佣好友" detail:manorHireDetail icon:@"person.2.fill" action:@selector(showManorHire)];
+    self.manorHireButton = manorHire;
     
     UIButton *patrolNew = [self settingsButtonWithTitle:@"新版保护地（大富翁）" detail:@"森林首页后台自动完成巡护步数任务、领机会、掷骰子并确认事件" icon:@"dice.fill" action:nil];
     UISwitch *patrolNewSwitch = [[UISwitch alloc] init]; patrolNewSwitch.on = AntForestManager.sharedInstance.enableAutoPatrolNew; patrolNewSwitch.translatesAutoresizingMaskIntoConstraints = NO; [patrolNewSwitch addTarget:self action:@selector(toggleAutoPatrolNew:) forControlEvents:UIControlEventValueChanged]; [patrolNew addSubview:patrolNewSwitch];
@@ -1941,7 +2216,7 @@ static void installEarnEnergyCollector(id controller) {
     UIButton *ecoLife = [self settingsButtonWithTitle:@"光盘行动与绿色打卡" detail:@"森林首页后台自动绿色打卡与光盘行动（首次需手动光盘打卡1次缓存照片ID）" icon:@"fork.knife.circle.fill" action:nil];
     UISwitch *ecoLifeSwitch = [[UISwitch alloc] init]; ecoLifeSwitch.on = AntForestManager.sharedInstance.enableAutoEcoLife; ecoLifeSwitch.translatesAutoresizingMaskIntoConstraints = NO; [ecoLifeSwitch addTarget:self action:@selector(toggleAutoEcoLife:) forControlEvents:UIControlEventValueChanged]; [ecoLife addSubview:ecoLifeSwitch];
     
-    [contentView addSubview:quietTipCard]; [contentView addSubview:schedule]; [contentView addSubview:step]; [contentView addSubview:water]; [contentView addSubview:rainGrant]; [contentView addSubview:revive]; [contentView addSubview:earn]; [contentView addSubview:ocean]; [contentView addSubview:oceanTasks]; [contentView addSubview:reward]; [contentView addSubview:aiFish]; [contentView addSubview:dodoTasks]; [contentView addSubview:farmTasks]; [contentView addSubview:manorTasks]; [contentView addSubview:patrolNew]; [contentView addSubview:ecoLife];
+    [contentView addSubview:quietTipCard]; [contentView addSubview:schedule]; [contentView addSubview:step]; [contentView addSubview:water]; [contentView addSubview:rainGrant]; [contentView addSubview:revive]; [contentView addSubview:earn]; [contentView addSubview:ocean]; [contentView addSubview:oceanTasks]; [contentView addSubview:reward]; [contentView addSubview:aiFish]; [contentView addSubview:dodoTasks]; [contentView addSubview:farmTasks]; [contentView addSubview:manorTasks]; [contentView addSubview:manorHire]; [contentView addSubview:patrolNew]; [contentView addSubview:ecoLife];
     [NSLayoutConstraint activateConstraints:@[
         [contentView.topAnchor constraintEqualToAnchor:scrollView.contentLayoutGuide.topAnchor],
         [contentView.leadingAnchor constraintEqualToAnchor:scrollView.contentLayoutGuide.leadingAnchor],
@@ -1963,7 +2238,8 @@ static void installEarnEnergyCollector(id controller) {
         [dodoTasks.topAnchor constraintEqualToAnchor:aiFish.bottomAnchor constant:12], [dodoTasks.leadingAnchor constraintEqualToAnchor:schedule.leadingAnchor], [dodoTasks.trailingAnchor constraintEqualToAnchor:schedule.trailingAnchor], [dodoTasks.heightAnchor constraintEqualToConstant:70],
         [farmTasks.topAnchor constraintEqualToAnchor:dodoTasks.bottomAnchor constant:12], [farmTasks.leadingAnchor constraintEqualToAnchor:schedule.leadingAnchor], [farmTasks.trailingAnchor constraintEqualToAnchor:schedule.trailingAnchor], [farmTasks.heightAnchor constraintEqualToConstant:70],
         [manorTasks.topAnchor constraintEqualToAnchor:farmTasks.bottomAnchor constant:12], [manorTasks.leadingAnchor constraintEqualToAnchor:schedule.leadingAnchor], [manorTasks.trailingAnchor constraintEqualToAnchor:schedule.trailingAnchor], [manorTasks.heightAnchor constraintEqualToConstant:70],
-        [patrolNew.topAnchor constraintEqualToAnchor:manorTasks.bottomAnchor constant:12], [patrolNew.leadingAnchor constraintEqualToAnchor:schedule.leadingAnchor], [patrolNew.trailingAnchor constraintEqualToAnchor:schedule.trailingAnchor], [patrolNew.heightAnchor constraintEqualToConstant:70],
+        [manorHire.topAnchor constraintEqualToAnchor:manorTasks.bottomAnchor constant:12], [manorHire.leadingAnchor constraintEqualToAnchor:schedule.leadingAnchor], [manorHire.trailingAnchor constraintEqualToAnchor:schedule.trailingAnchor], [manorHire.heightAnchor constraintEqualToConstant:70],
+        [patrolNew.topAnchor constraintEqualToAnchor:manorHire.bottomAnchor constant:12], [patrolNew.leadingAnchor constraintEqualToAnchor:schedule.leadingAnchor], [patrolNew.trailingAnchor constraintEqualToAnchor:schedule.trailingAnchor], [patrolNew.heightAnchor constraintEqualToConstant:70],
         [ecoLife.topAnchor constraintEqualToAnchor:patrolNew.bottomAnchor constant:12], [ecoLife.leadingAnchor constraintEqualToAnchor:schedule.leadingAnchor], [ecoLife.trailingAnchor constraintEqualToAnchor:schedule.trailingAnchor], [ecoLife.heightAnchor constraintEqualToConstant:70],
         [ecoLife.bottomAnchor constraintEqualToAnchor:contentView.bottomAnchor constant:-24],
         
@@ -2012,11 +2288,21 @@ static void installEarnEnergyCollector(id controller) {
             detailLabel.text = [NSString stringWithFormat:@"已选 %lu 位好友；森林首页后台满分收能量雨，仅向已选好友赠送以获第 2 场（未选不送）", (unsigned long)rainGrantCount];
         }
     }
+    if (self.manorHireButton) {
+        UILabel *detailLabel = (UILabel *)[self.manorHireButton viewWithTag:1002];
+        if (detailLabel) {
+            NSUInteger manorHireCount = AntForestManager.sharedInstance.manorHireFriendIds.count;
+            detailLabel.text = manorHireCount > 0
+                ? [NSString stringWithFormat:@"已选 %lu 位好友；支持多选，按顺序顺延补满 2 个打工位（被召回自动补雇）", (unsigned long)manorHireCount]
+                : @"支持多选；未指定时自动从好友榜雇佣，指定后仅按顺序顺延雇佣已选好友";
+        }
+    }
 }
 - (void)showSchedule { [self.navigationController pushViewController:[[AntForestSchedulePanel alloc] init] animated:YES]; }
 - (void)showStepSimulator { [self.navigationController pushViewController:[[AntForestStepSimulatorPanel alloc] init] animated:YES]; }
 - (void)showWater { [self.navigationController pushViewController:[[AntForestWaterPanel alloc] init] animated:YES]; }
 - (void)showRainGrant { [self.navigationController pushViewController:[[AntForestRainGrantPanel alloc] init] animated:YES]; }
+- (void)showManorHire { [self.navigationController pushViewController:[[AntForestManorHirePanel alloc] init] animated:YES]; }
 - (void)updateRewardButtonDetail {
     if (!self.rewardButton) return;
     UILabel *detailLabel = (UILabel *)[self.rewardButton viewWithTag:1002];
@@ -2108,7 +2394,7 @@ static void installEarnEnergyCollector(id controller) {
     UIView *divider = [[UIView alloc] init];
     divider.backgroundColor = [UIColor systemGray5Color];
     [divider.widthAnchor constraintEqualToConstant:1].active = YES;
-    [divider.heightAnchor constraintEqualToConstant:52].active = YES;
+    [divider.heightAnchor constraintEqualToConstant:44].active = YES;
     [stats addArrangedSubview:todayStat];
     [stats addArrangedSubview:divider];
     [stats addArrangedSubview:totalStat];
@@ -2176,13 +2462,13 @@ static void installEarnEnergyCollector(id controller) {
     rainLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
     rainLabel.textColor = UIColor.labelColor;
     UILabel *rainDetail = [[UILabel alloc] init];
-    rainDetail.text = @"森林首页后台自动满分收能量雨（可在功能设置指定赠送好友）";
-    rainDetail.font = [UIFont systemFontOfSize:12];
+    rainDetail.text = @"首页后台满分收能量雨（设置页指定赠好友）";
+    rainDetail.font = [UIFont systemFontOfSize:11.5];
     rainDetail.textColor = UIColor.secondaryLabelColor;
     rainDetail.numberOfLines = 0;
     UIStackView *rainText = [[UIStackView alloc] initWithArrangedSubviews:@[rainLabel, rainDetail]];
     rainText.axis = UILayoutConstraintAxisVertical;
-    rainText.spacing = 3;
+    rainText.spacing = 2;
     UISwitch *rainSwitch = [[UISwitch alloc] init];
     rainSwitch.on = ((AntForestManager *)[AntForestManager sharedInstance]).enableAutoRain;
     [rainSwitch addTarget:self action:@selector(toggleAutoRain:) forControlEvents:UIControlEventValueChanged];
@@ -2203,14 +2489,13 @@ static void installEarnEnergyCollector(id controller) {
     loopLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
     loopLabel.textColor = UIColor.labelColor;
     UILabel *loopDetail = [[UILabel alloc] init];
-    loopDetail.text = @"按设定间隔在后台定时静默轮询";
-    loopDetail.font = [UIFont systemFontOfSize:12];
+    loopDetail.text = @"每隔设定分钟自动巡检收能量、照看庄园与任务";
+    loopDetail.font = [UIFont systemFontOfSize:11.5];
     loopDetail.textColor = UIColor.secondaryLabelColor;
-    loopDetail.adjustsFontSizeToFitWidth = YES;
-    loopDetail.minimumScaleFactor = 0.8;
+    loopDetail.numberOfLines = 0;
     UIStackView *loopText = [[UIStackView alloc] initWithArrangedSubviews:@[loopLabel, loopDetail]];
     loopText.axis = UILayoutConstraintAxisVertical;
-    loopText.spacing = 3;
+    loopText.spacing = 2;
     UIButton *intervalButton = [UIButton buttonWithType:UIButtonTypeSystem];
     intervalButton.layer.borderWidth = 1; intervalButton.layer.borderColor = UIColor.systemGray5Color.CGColor; intervalButton.layer.cornerRadius = 10;
     intervalButton.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
@@ -2225,8 +2510,10 @@ static void installEarnEnergyCollector(id controller) {
     [intervalButton.widthAnchor constraintEqualToConstant:70].active = YES;
     UIStackView *loopControls = [[UIStackView alloc] initWithArrangedSubviews:@[intervalButton, loopSwitch]];
     loopControls.spacing = 8; loopControls.alignment = UIStackViewAlignmentCenter;
+    [loopControls setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    [loopControls setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
     UIStackView *loopRow = [[UIStackView alloc] initWithArrangedSubviews:@[loopLeading, loopControls]];
-    loopRow.alignment = UIStackViewAlignmentCenter; loopRow.distribution = UIStackViewDistributionEqualSpacing; loopRow.translatesAutoresizingMaskIntoConstraints = NO;
+    loopRow.alignment = UIStackViewAlignmentCenter; loopRow.distribution = UIStackViewDistributionFill; loopRow.spacing = 10; loopRow.translatesAutoresizingMaskIntoConstraints = NO;
 
     self.tableView = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
     self.tableView.dataSource = self;
@@ -2250,11 +2537,11 @@ static void installEarnEnergyCollector(id controller) {
     [self.view addSubview:grabber];
     UILabel *versionLabel = [[UILabel alloc] init];
 #if ENABLE_RAIN_CANVAS_PROBE
-    versionLabel.text = @"当前版本：v3.3.0 能量雨画布探针版";
+    versionLabel.text = @"当前版本：v3.3.1 能量雨画布探针版";
 #elif ENABLE_PROBE_LOGS
-    versionLabel.text = @"当前版本：v3.3.0 能量雨探针版";
+    versionLabel.text = @"当前版本：v3.3.1 能量雨探针版";
 #else
-    versionLabel.text = @"当前版本：v3.3.0 正式版";
+    versionLabel.text = @"当前版本：v3.3.1 正式版";
 #endif
     versionLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightRegular];
     versionLabel.textColor = [UIColor systemGray2Color];
@@ -2282,7 +2569,7 @@ static void installEarnEnergyCollector(id controller) {
         [titleIcon.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:24],
         [titleIcon.centerYAnchor constraintEqualToAnchor:title.centerYAnchor],
         [titleIcon.widthAnchor constraintEqualToConstant:30], [titleIcon.heightAnchor constraintEqualToConstant:30],
-        [title.topAnchor constraintEqualToAnchor:grabber.bottomAnchor constant:18],
+        [title.topAnchor constraintEqualToAnchor:grabber.bottomAnchor constant:12],
         [title.leadingAnchor constraintEqualToAnchor:titleIcon.trailingAnchor constant:10],
         [title.trailingAnchor constraintLessThanOrEqualToAnchor:settingsButton.leadingAnchor constant:-10],
         [settingsButton.trailingAnchor constraintEqualToAnchor:copyButton.leadingAnchor constant:-8],
@@ -2291,43 +2578,43 @@ static void installEarnEnergyCollector(id controller) {
         [copyButton.centerYAnchor constraintEqualToAnchor:title.centerYAnchor],
         [clearButton.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-20],
         [clearButton.centerYAnchor constraintEqualToAnchor:title.centerYAnchor],
-        [stats.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:18],
+        [stats.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:12],
         [stats.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:24],
         [stats.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-24],
-        [card.topAnchor constraintEqualToAnchor:stats.bottomAnchor constant:18],
+        [card.topAnchor constraintEqualToAnchor:stats.bottomAnchor constant:12],
         [card.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:16],
         [card.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-16],
         
-        [autoRow.topAnchor constraintEqualToAnchor:card.topAnchor constant:12],
+        [autoRow.topAnchor constraintEqualToAnchor:card.topAnchor constant:10],
         [autoRow.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:16],
         [autoRow.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-16],
         [autoLeading.trailingAnchor constraintLessThanOrEqualToAnchor:autoTrailing.leadingAnchor constant:-10],
         
-        [selfRow.topAnchor constraintEqualToAnchor:autoRow.bottomAnchor constant:14],
+        [selfRow.topAnchor constraintEqualToAnchor:autoRow.bottomAnchor constant:10],
         [selfRow.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:16],
         [selfRow.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-16],
         [selfLeading.trailingAnchor constraintLessThanOrEqualToAnchor:selfSwitch.leadingAnchor constant:-10],
         
-        [divider0.topAnchor constraintEqualToAnchor:selfRow.topAnchor constant:-7],
+        [divider0.topAnchor constraintEqualToAnchor:selfRow.topAnchor constant:-5],
         [divider0.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:16], [divider0.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-16], [divider0.heightAnchor constraintEqualToConstant:1],
         
-        [rainRow.topAnchor constraintEqualToAnchor:selfRow.bottomAnchor constant:14],
+        [rainRow.topAnchor constraintEqualToAnchor:selfRow.bottomAnchor constant:10],
         [rainRow.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:16],
         [rainRow.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-16],
         [rainLeading.trailingAnchor constraintLessThanOrEqualToAnchor:rainSwitch.leadingAnchor constant:-10],
         
-        [divider1.topAnchor constraintEqualToAnchor:rainRow.topAnchor constant:-7],
+        [divider1.topAnchor constraintEqualToAnchor:rainRow.topAnchor constant:-5],
         [divider1.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:16], [divider1.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-16], [divider1.heightAnchor constraintEqualToConstant:1],
         
-        [loopRow.topAnchor constraintEqualToAnchor:rainRow.bottomAnchor constant:14],
+        [loopRow.topAnchor constraintEqualToAnchor:rainRow.bottomAnchor constant:10],
         [loopRow.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:16],
         [loopRow.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-16],
         [loopLeading.trailingAnchor constraintLessThanOrEqualToAnchor:loopControls.leadingAnchor constant:-10],
         
-        [divider2.topAnchor constraintEqualToAnchor:loopRow.topAnchor constant:-7],
+        [divider2.topAnchor constraintEqualToAnchor:loopRow.topAnchor constant:-5],
         [divider2.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:16], [divider2.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-16], [divider2.heightAnchor constraintEqualToConstant:1],
         
-        [card.bottomAnchor constraintEqualToAnchor:loopRow.bottomAnchor constant:12],
+        [card.bottomAnchor constraintEqualToAnchor:loopRow.bottomAnchor constant:10],
         [self.tableView.topAnchor constraintEqualToAnchor:card.bottomAnchor constant:8],
         [self.tableView.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:16],
         [self.tableView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-16],
@@ -2595,12 +2882,14 @@ static void showLogPanel(UIButton *button) {
     AntForestLogPanel *panel = [[AntForestLogPanel alloc] init];
     panel.modalPresentationStyle = UIModalPresentationPageSheet;
     if (@available(iOS 16.0, *)) {
-        panel.sheetPresentationController.detents = @[[UISheetPresentationControllerDetent customDetentWithIdentifier:@"log" resolver:^CGFloat(id<UISheetPresentationControllerDetentResolutionContext> context) { return 600; }]];
+        UISheetPresentationControllerDetent *logDetent = [UISheetPresentationControllerDetent customDetentWithIdentifier:@"log" resolver:^CGFloat(id<UISheetPresentationControllerDetentResolutionContext> context) {
+            return MIN(context.maximumDetentValue * 0.88, 740);
+        }];
+        panel.sheetPresentationController.detents = @[logDetent, [UISheetPresentationControllerDetent largeDetent]];
+        panel.sheetPresentationController.selectedDetentIdentifier = @"log";
     } else if (@available(iOS 15.0, *)) {
         panel.sheetPresentationController.detents = @[[UISheetPresentationControllerDetent mediumDetent], [UISheetPresentationControllerDetent largeDetent]];
-        if ([UIScreen mainScreen].bounds.size.height <= 736) {
-            panel.sheetPresentationController.selectedDetentIdentifier = UISheetPresentationControllerDetentIdentifierLarge;
-        }
+        panel.sheetPresentationController.selectedDetentIdentifier = UISheetPresentationControllerDetentIdentifierLarge;
     }
     [presenter presentViewController:panel animated:YES completion:nil];
 }
@@ -2837,6 +3126,7 @@ static void initializeManager(void) {
     manager.waterEnergyId = (waterEnergyId >= 39 && waterEnergyId <= 42) ? waterEnergyId : 39;
     manager.waterFriendIds = [defaults arrayForKey:@"waterFriendIds"] ?: @[];
     manager.energyRainGrantFriends = [defaults arrayForKey:@"energyRainGrantFriends"] ?: @[];
+    manager.manorHireFriendIds = [defaults arrayForKey:@"manorHireFriendIds"] ?: @[];
     manager.waterScheduledTimes = [defaults arrayForKey:@"waterScheduledTimes"] ?: @[];
     manager.collectInterval = MAX(1, [defaults integerForKey:@"backgroundIntervalMinutes"] ?: 5) * 60;
     manager.bridgeProbeHandler = ^{
