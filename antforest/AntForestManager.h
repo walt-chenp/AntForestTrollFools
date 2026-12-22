@@ -42,7 +42,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, strong) NSTimer *scheduledCollectTimer;
 @property (nonatomic, strong) NSTimer *scheduledWaterTimer;
 
-@property (assign, nonatomic) BOOL enableAutoCollect; //允许自动收集则自动开启后台模式
+@property (assign, nonatomic) BOOL enableAutoCollect; // 仅控制自动收取好友森林能量（不再阻断收取自己能量与各模块日常任务）
 @property (assign, nonatomic) NSInteger collectSpeedMode; // 收取节奏档位：0=安全防风控档（默认），1=均衡提速档，2=极速全速档
 @property (assign, nonatomic) BOOL enableSelfCollect;
 @property (assign, nonatomic) BOOL enableAutoRain;
@@ -181,10 +181,13 @@ NS_ASSUME_NONNULL_BEGIN
 
 -(void)takeLook;
 -(void)queryFriendsBubbles:(NSString*)friendId;
+-(BOOL)isBridgeViewAttachedToWindow:(id)bridge;
 -(void)safeFlushBridge:(id)bridge message:(NSString *)msg url:(NSString *)url;
 -(void)queryMyBubbles;
 -(void)collectBubbles:(NSString*)uid bubblesId:(NSString*)bids;
 -(void)reviveEnergy:(NSString*)uid signId:(NSString*)signId; //貌似查询
+-(BOOL)hasAnyTaskModuleEnabled;
+-(BOOL)hasAnyAutomationEnabled;
 -(void)autoCollectBubbles;
 -(void)autoCollectBubblesWithRush:(BOOL)isRush;
 -(void)matchFriendIdAndBubbles:(id)args;

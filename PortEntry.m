@@ -362,14 +362,14 @@ static void finishForestHomeStart(id controller, id bridge) {
     }
     startSilentRewardContext(controller);
     if (manager.enableWaterOnLaunch) [manager startLaunchWateringThenCollect];
-    else if (manager.enableAutoCollect) {
+    else if ([manager hasAnyAutomationEnabled]) {
         if (manager.isScanRunning) {
             [manager recordStage:@"诊断 · 首页桥接就绪：前一轮扫描执行中，跳过重复启动"];
             return;
         }
-        [manager recordStage:@"诊断 · 首页桥接就绪，平滑延迟启动好友扫描"];
+        [manager recordStage:@"诊断 · 首页桥接就绪，平滑延迟启动自动巡检"];
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3500 * NSEC_PER_MSEC)), dispatch_get_main_queue(), ^{
-            if (manager.enableAutoCollect && !manager.isScanRunning && manager.jsBridge) {
+            if ([manager hasAnyAutomationEnabled] && !manager.isScanRunning && manager.jsBridge) {
                 [manager autoCollectBubbles];
             }
         });
@@ -1172,7 +1172,7 @@ static void installEarnEnergyCollector(id controller) {
     update();
     [slider addAction:[UIAction actionWithHandler:^(__unused UIAction *action) { slider.value = roundf(slider.value); update(); }] forControlEvents:UIControlEventValueChanged];
     UIButton *save = [UIButton buttonWithType:UIButtonTypeSystem]; [save setTitle:@"保存" forState:UIControlStateNormal]; save.titleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold]; save.translatesAutoresizingMaskIntoConstraints = NO;
-    [save addAction:[UIAction actionWithHandler:^(__unused UIAction *action) { NSInteger minutes = lroundf(slider.value); AntForestManager *manager = AntForestManager.sharedInstance; manager.collectInterval = minutes * 60; [NSUserDefaults.standardUserDefaults setInteger:minutes forKey:@"backgroundIntervalMinutes"]; if (manager.enableAutoCollect && manager.enableBackgroundLoop) [manager startAutoCollectTimerWithInterval:manager.collectInterval]; [self dismissViewControllerAnimated:YES completion:nil]; }] forControlEvents:UIControlEventTouchUpInside];
+    [save addAction:[UIAction actionWithHandler:^(__unused UIAction *action) { NSInteger minutes = lroundf(slider.value); AntForestManager *manager = AntForestManager.sharedInstance; manager.collectInterval = minutes * 60; [NSUserDefaults.standardUserDefaults setInteger:minutes forKey:@"backgroundIntervalMinutes"]; if ([manager hasAnyAutomationEnabled] && manager.enableBackgroundLoop) [manager startAutoCollectTimerWithInterval:manager.collectInterval]; [self dismissViewControllerAnimated:YES completion:nil]; }] forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:backButton]; [self.view addSubview:title]; [self.view addSubview:hint]; [self.view addSubview:slider]; [self.view addSubview:value]; [self.view addSubview:save];
     [NSLayoutConstraint activateConstraints:@[
         [title.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:20], [title.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
@@ -2255,7 +2255,7 @@ static void portLayoutTableHeaderTip(UITableView *tableView) {
     badgeIcon.translatesAutoresizingMaskIntoConstraints = NO;
 
     UILabel *verTitle = [[UILabel alloc] init];
-    verTitle.text = @"AntForestPort v3.3.2";
+    verTitle.text = @"AntForestPort v3.3.3";
     verTitle.font = [UIFont systemFontOfSize:18 weight:UIFontWeightBold];
     verTitle.textColor = [UIColor colorWithRed:0.07 green:0.31 blue:0.18 alpha:1.0];
     verTitle.translatesAutoresizingMaskIntoConstraints = NO;
@@ -2286,31 +2286,29 @@ static void portLayoutTableHeaderTip(UITableView *tableView) {
 
     NSArray<NSDictionary *> *sections = @[
         @{
-            @"title": @"新增功能",
-            @"icon": @"star.fill",
-            @"items": @[
-                @"【金豆夺宝联动抽抽乐】零消耗自动签到、求签、收浮豆与金豆苗、做支金豆任务、金猫矿工挖矿与砸蛋，自动联动领取芭芭农场抽抽乐攒豆档位与抽奖（绝不消耗肥料换豆）。",
-                @"【收取节奏三档可调】支持「安全 / 均衡 / 极速」实时切换：安全档慢速模拟真人更防限制（推荐），均衡档更省时，极速档全速抢收（易触发封控，自担风险）。",
-                @"【风控保护冷却与手动解除】蚂蚁森林与蚂蚁庄园独立防风控冷却，偶发繁忙自动缓冲重试、连续异常触发冷却，设置页可实时查看并一键手动解除、立即恢复运行。",
-                @"【神奇物种 V2 刮刮卡】兼容旧版与已灰度 V2 新版，自动扫描图鉴及新抽/道具/交换卡片中的全部待刮卡并逐张刮开领能量，自动计入今日能量统计。"
-            ]
-        },
-        @{
-            @"title": @"后台调度与防风控优化",
-            @"icon": @"checkmark.shield.fill",
-            @"items": @[
-                @"【三级智能调度】每日活跃期首轮完整跑完 12 个模块，随后自动静默查漏补缺；封板后常规 10 分钟循环不再重复全扫，仅午后/晚间低频静默侦察新刷出的限时任务（无新任务零日志，有新任务立即补做）。",
-                @"【神奇海洋持续监控】独立拆出持续运行，全天按节奏清理自己海域新刷垃圾、自动收取成熟海洋能量球与惊喜拼图，未满 20 位上限前错峰帮好友清理。",
-                @"【蚂蚁庄园防风控降频】新增庄园独立防风控保护、小鸡满盆进食智能休眠（倒计时 > 12 分钟自动休眠零发包）、凌晨低谷降频与雇佣小鸡随机错峰。"
-            ]
-        },
-        @{
-            @"title": @"任务覆盖与稳定性修复",
+            @"title": @"核心修复（蚂蚁庄园与开关解耦）",
             @"icon": @"wrench.and.screwdriver.fill",
             @"items": @[
-                @"【芭芭农场真后台优化】修复长时间挂真后台农场任务不执行及跨场景回包串流问题，补全隐藏福利体检、丰收礼包、砸金蛋、抽抽乐与更多浏览/小游戏任务。",
-                @"【领奖励与保护地修复】修复“去淘宝看科普视频”“逛出行大促领权益”“逛一逛点淘得红包”“去UC芭芭农场施肥”及新版保护地“去快手看蚂蚁森林”不执行问题。",
-                @"【防闪退与日志优化】修复后台串行调度偶发内存闪退，统一各子模块任务进度日志格式，消除神奇物种页面 Bridge 重复刷屏。"
+                @"【收取好友能量独立解耦】原「自动收取」更名为「收取好友能量」；关闭后仅停止扫描与收取好友能量，「收取自己能量」及所有已开启的子模块任务（庄园、海洋、领奖励、芭芭农场、金豆夺宝、AI摸鱼、神奇物种、保护地等）均照常后台运行。",
+                @"【停留森林页全自动喂食与雇佣】修复停留在蚂蚁森林首页时不自动喂小鸡、不自动雇佣好友的问题：放行带 lotteryPlusInfo 的庄园回包、隔离森林报错防止误封庄园、改为封顶式智能进食休眠并补齐森林页投喂/雇佣/同步回包识别与离屏 Bridge 自愈。",
+                @"【小鸡睡觉防无限投喂】修复蚂蚁庄园小鸡夜间睡觉且食盆有余粮时循环投喂的问题，新增睡觉/余粮保护及服务端拒收自动退避 15 分钟机制。"
+            ]
+        },
+        @{
+            @"title": @"任务链路专项修复",
+            @"icon": @"sparkles",
+            @"items": @[
+                @"【每日能量签到与阶梯大奖】修复每次进森林重复误报已签到，以及能量签到未真实执行导致累计阶梯奖励（+40g/+60g/+100g）未激活的问题，严格以真实签到状态核验并优先完成签到。",
+                @"【森林寻宝消耗活力值得机会】修复芭芭农场抽抽乐串线截胡森林寻宝回包及 activityId 竞态问题，恢复稳定自动完成「消耗活力值得机会 (0/2)」。",
+                @"【AI摸鱼次数跑满】修复 AI 摸鱼主页回包被芭芭农场误截胡导致剩余摸鱼次数未做完的问题，提升单轮连摸上限并完善解救小鱼与自动续摸闭环。"
+            ]
+        },
+        @{
+            @"title": @"扫描稳定性优化",
+            @"icon": @"checkmark.shield.fill",
+            @"items": @[
+                @"【活性看门狗与完整错峰】修复均衡/安全档扫描 50+ 好友超过 90 秒时被硬看门狗拦腰截断（误报“任务已停止或桥接不可用”）的问题，改为仅在真实停滞时释放锁，并等待整轮扫描完整结束后再错峰调度后续模块。",
+                @"【状态日志更透明】庄园进食日志新增“在院 X/3 只”显示，并补齐风控冷却与后台同步超时轻量提示，便于随时掌握运行状态。"
             ]
         }
     ];
@@ -2814,11 +2812,11 @@ static void portLayoutTableHeaderTip(UITableView *tableView) {
 
     UIView *autoIcon = [self iconWithName:@"bag.fill" size:24];
     UILabel *autoLabel = [[UILabel alloc] init];
-    autoLabel.text = @"自动收取";
+    autoLabel.text = @"收取好友能量";
     autoLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
     autoLabel.textColor = UIColor.labelColor;
     UILabel *autoDetail = [[UILabel alloc] init];
-    autoDetail.text = @"智能扫描成熟能量并自动拾取";
+    autoDetail.text = @"扫描好友森林并自动收取成熟能量";
     autoDetail.font = [UIFont systemFontOfSize:12];
     autoDetail.textColor = UIColor.secondaryLabelColor;
     autoDetail.adjustsFontSizeToFitWidth = YES;
@@ -2833,7 +2831,7 @@ static void portLayoutTableHeaderTip(UITableView *tableView) {
     autoLeading.spacing = 10;
     autoLeading.alignment = UIStackViewAlignmentCenter;
     self.statusLabel = [[UILabel alloc] init];
-    self.statusLabel.text = autoSwitch.on ? @"运行中" : @"已关闭";
+    self.statusLabel.text = autoSwitch.on ? @"已开启" : @"已关闭";
     self.statusLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
     self.statusLabel.textColor = [UIColor secondaryLabelColor];
     UIStackView *autoTrailing = [[UIStackView alloc] initWithArrangedSubviews:@[autoSwitch, self.statusLabel]];
@@ -2949,11 +2947,11 @@ static void portLayoutTableHeaderTip(UITableView *tableView) {
     [self.view addSubview:grabber];
     UIButton *versionButton = [UIButton buttonWithType:UIButtonTypeSystem];
 #if ENABLE_RAIN_CANVAS_PROBE
-    [versionButton setTitle:@"当前版本：v3.3.2 能量雨画布探针版 · 更新日志 ›" forState:UIControlStateNormal];
+    [versionButton setTitle:@"当前版本：v3.3.3 能量雨画布探针版 · 更新日志 ›" forState:UIControlStateNormal];
 #elif ENABLE_PROBE_LOGS
-    [versionButton setTitle:@"当前版本：v3.3.2 能量雨探针版 · 更新日志 ›" forState:UIControlStateNormal];
+    [versionButton setTitle:@"当前版本：v3.3.3 能量雨探针版 · 更新日志 ›" forState:UIControlStateNormal];
 #else
-    [versionButton setTitle:@"当前版本：v3.3.2 正式版 · 更新日志 ›" forState:UIControlStateNormal];
+    [versionButton setTitle:@"当前版本：v3.3.3 正式版 · 更新日志 ›" forState:UIControlStateNormal];
 #endif
     versionButton.titleLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightRegular];
     [versionButton setTitleColor:[UIColor systemGray2Color] forState:UIControlStateNormal];
@@ -3111,14 +3109,14 @@ static void portLayoutTableHeaderTip(UITableView *tableView) {
 - (void)toggleAutoCollect:(UISwitch *)sender {
     AntForestManager *manager = [AntForestManager sharedInstance];
     manager.enableAutoCollect = sender.on;
-    self.statusLabel.text = sender.on ? @"运行中" : @"已关闭";
+    self.statusLabel.text = sender.on ? @"已开启" : @"已关闭";
     [[NSUserDefaults standardUserDefaults] setBool:sender.on forKey:@"enableAutoCollect"];
-    [manager recordStage:[NSString stringWithFormat:@"收取 · 自动收取已%@", sender.on ? @"开启" : @"关闭"]];
+    [manager recordStage:[NSString stringWithFormat:@"收取 · 收取好友能量已%@", sender.on ? @"开启" : @"关闭"]];
     if (sender.on) {
         if (manager.enableBackgroundLoop) [manager startAutoCollectTimerWithInterval:manager.collectInterval ?: 300];
         [manager startScheduledCollectTimer];
         if (!manager.enableBackgroundLoop && manager.jsBridge) [manager autoCollectBubbles];
-    } else {
+    } else if (![manager hasAnyAutomationEnabled]) {
         [manager stopAutoCollectTimer];
         [manager.scheduledCollectTimer invalidate];
         manager.scheduledCollectTimer = nil;
@@ -3130,9 +3128,14 @@ static void portLayoutTableHeaderTip(UITableView *tableView) {
     manager.enableSelfCollect = sender.on;
     [NSUserDefaults.standardUserDefaults setBool:sender.on forKey:@"enableSelfCollect"];
     [manager recordStage:[NSString stringWithFormat:@"收取 · 收取自己能量已%@", sender.on ? @"开启" : @"关闭"]];
-    if (sender.on && manager.enableAutoCollect && manager.jsBridge && manager.myUserId.length) {
-        [manager recordStage:@"收取 · 请求本人首页（含赠能）"];
-        [manager queryMyBubbles];
+    if (sender.on) {
+        if (manager.enableBackgroundLoop && !manager.autoCollectTimer) {
+            [manager startAutoCollectTimerWithInterval:manager.collectInterval ?: 300];
+        }
+        [manager startScheduledCollectTimer];
+        if (manager.jsBridge) {
+            [manager queryMyBubbles];
+        }
     }
 }
 
@@ -3159,14 +3162,14 @@ static void portLayoutTableHeaderTip(UITableView *tableView) {
     manager.enableBackgroundLoop = sender.on;
     [NSUserDefaults.standardUserDefaults setBool:sender.on forKey:@"enableBackgroundLoop"];
     [manager recordStage:[NSString stringWithFormat:@"收取 · 后台循环已%@", sender.on ? @"开启" : @"关闭"]];
-    if (sender.on && manager.enableAutoCollect) [manager startAutoCollectTimerWithInterval:manager.collectInterval ?: 300]; else [manager stopAutoCollectTimer];
+    if (sender.on && [manager hasAnyAutomationEnabled]) [manager startAutoCollectTimerWithInterval:manager.collectInterval ?: 300]; else [manager stopAutoCollectTimer];
 }
 
 - (void)toggleScheduledCollect:(UISwitch *)sender {
     AntForestManager *manager = AntForestManager.sharedInstance;
     manager.enableScheduledCollect = sender.on;
     [NSUserDefaults.standardUserDefaults setBool:sender.on forKey:@"enableScheduledCollect"];
-    if (manager.enableAutoCollect) [manager startScheduledCollectTimer];
+    if ([manager hasAnyAutomationEnabled]) [manager startScheduledCollectTimer];
 }
 
 - (void)showSettings {
@@ -3224,7 +3227,7 @@ static void portLayoutTableHeaderTip(UITableView *tableView) {
     }];
     NSArray *records = [logs filteredArrayUsingPredicate:predicate];
     NSString *rewardDesc = manager.enableAutoRewardTasks ? [NSString stringWithFormat:@"开（每日 %@）", manager.rewardTaskStartTime ?: @"07:00"] : @"关";
-    NSString *header = [NSString stringWithFormat:@"AntForestPort-Ocean 收取日志（v3.3.2）\n导出时间：%@\n配置：自动收取=%@，收取自己=%@，收取节奏=%@，自动能量雨=%@，赚能量（打地鼠玩法）=%@，神奇海洋清理=%@，神奇海洋任务=%@，领奖励与森林寻宝=%@，AI摸鱼=%@，神奇物种任务=%@，芭芭农场做任务集肥料=%@，金豆夺宝=%@，蚂蚁庄园=%@，庄园雇佣小鸡=%@，新版保护地（大富翁）=%@，光盘与绿色打卡=%@，自动复活好友过期能量=%@，后台循环=%@，循环间隔=%ld 秒，定时收取=%@，打开蚂蚁森林自动浇水=%@，定时自动浇水=%@（%ld g，%lu 位好友），步数模拟=%@\n统计：今日=%ld g，累计=%ld g，日志条目=%lu\n\n",
+    NSString *header = [NSString stringWithFormat:@"AntForestPort-Ocean 收取日志（v3.3.3）\n导出时间：%@\n配置：收取好友能量=%@，收取自己=%@，收取节奏=%@，自动能量雨=%@，赚能量（打地鼠玩法）=%@，神奇海洋清理=%@，神奇海洋任务=%@，领奖励与森林寻宝=%@，AI摸鱼=%@，神奇物种任务=%@，芭芭农场做任务集肥料=%@，金豆夺宝=%@，蚂蚁庄园=%@，庄园雇佣小鸡=%@，新版保护地（大富翁）=%@，光盘与绿色打卡=%@，自动复活好友过期能量=%@，后台循环=%@，循环间隔=%ld 秒，定时收取=%@，打开蚂蚁森林自动浇水=%@，定时自动浇水=%@（%ld g，%lu 位好友），步数模拟=%@\n统计：今日=%ld g，累计=%ld g，日志条目=%lu\n\n",
                       getCurrentDateTimeString(), manager.enableAutoCollect ? @"开" : @"关", manager.enableSelfCollect ? @"开" : @"关", (manager.collectSpeedMode == 2 ? @"极速" : (manager.collectSpeedMode == 1 ? @"均衡" : @"安全")), manager.enableAutoRain ? @"开" : @"关", manager.enableAutoEarn ? @"开" : @"关", manager.enableCleanOcean ? @"开" : @"关", manager.enableAutoOceanTasks ? @"开" : @"关", rewardDesc, manager.enableAutoAIFish ? @"开" : @"关", manager.enableAutoDodoTasks ? @"开" : @"关", manager.enableAutoFarmTasks ? @"开" : @"关", manager.enableAutoGoldenBean ? @"开" : @"关", manager.enableAutoManor ? @"开" : @"关", manager.enableManorHire ? @"开" : @"关", manager.enableAutoPatrolNew ? @"开" : @"关", manager.enableAutoEcoLife ? @"开" : @"关", manager.enableAutoRevive ? @"开" : @"关", manager.enableBackgroundLoop ? @"开" : @"关", (long)manager.collectInterval, manager.enableScheduledCollect ? @"开" : @"关", manager.enableWaterOnLaunch ? @"开" : @"关", manager.enableAutoWater ? @"开" : @"关", (long)manager.waterGrams, (unsigned long)manager.waterFriendIds.count, AFStepSimulator.shared.enabled ? @"开" : @"关", (long)manager.todayCollectedEnergy, (long)manager.totalCollectedEnergy, (unsigned long)records.count];
     NSMutableString *fullOutput = [NSMutableString stringWithString:header];
     if (records.count) {
@@ -3556,9 +3559,9 @@ static void initializeManager(void) {
         probeAndRestoreForestBridge();
     };
     probeAndRestoreForestBridge();
-    [manager recordStage:[NSString stringWithFormat:@"诊断 · 初始化：自动=%d，循环=%d", manager.enableAutoCollect, manager.enableBackgroundLoop]];
-    if (manager.enableAutoCollect && manager.enableBackgroundLoop) [manager startAutoCollectTimerWithInterval:manager.collectInterval];
-    if (manager.enableAutoCollect) [manager startScheduledCollectTimer];
+    [manager recordStage:[NSString stringWithFormat:@"诊断 · 初始化：收好友=%d，收自己=%d，任务=%d，循环=%d", manager.enableAutoCollect, manager.enableSelfCollect, [manager hasAnyTaskModuleEnabled], manager.enableBackgroundLoop]];
+    if ([manager hasAnyAutomationEnabled] && manager.enableBackgroundLoop) [manager startAutoCollectTimerWithInterval:manager.collectInterval];
+    if ([manager hasAnyAutomationEnabled]) [manager startScheduledCollectTimer];
     if (manager.enableAutoWater) [manager startScheduledWaterTimer];
 }
 
@@ -3721,11 +3724,14 @@ static void portViewDidAppear(id self, SEL _cmd, BOOL animated) {
     }
     if (isSelfHome) {
         currentForestHomeController = self;
+        if (manager.manorBridge && manager.manorBridge != manager.jsBridge && ![manager isBridgeViewAttachedToWindow:manager.manorBridge]) {
+            manager.manorBridge = nil;
+        }
         [manager recordStage:[NSString stringWithFormat:@"诊断 · 森林首页出现：桥接=%d", manager.jsBridge != nil]];
     }
     BOOL revealLeaf = isSelfHome && shouldRevealLeafOnNextForestAppearance;
     if (revealLeaf) shouldRevealLeafOnNextForestAppearance = NO;
-    if (isSelfHome && (manager.enableWaterOnLaunch || manager.enableAutoCollect)) {
+    if (isSelfHome && (manager.enableWaterOnLaunch || [manager hasAnyAutomationEnabled])) {
         startForestHomeWhenBridgeReady(self);
     } else if (forestHome && !isSelfHome) {
         // 在好友森林页面：严禁运行首页动物收集脉冲，自动扫描并关闭“河姆渡福猪”等动物引导弹窗
@@ -4540,8 +4546,17 @@ static id portTransformResponseData(id self, SEL _cmd, id value) {
                     }
                 }
             }
-            if (resData[@"drawAsset"] || resData[@"drawEntranceVO"] || resData[@"drawActivity"] || resData[@"drawPrize"] || resData[@"drawPrizes"]) {
-                isLottery = YES;
+            NSDictionary *peDrawAct = [resData[@"drawActivity"] isKindOfClass:NSDictionary.class] ? resData[@"drawActivity"] : nil;
+            NSString *peDrawScene = [peDrawAct[@"sceneCode"] isKindOfClass:NSString.class] ? peDrawAct[@"sceneCode"] : @"";
+            BOOL isNonForestDraw = isFarm || isManor ||
+                                   [peDrawScene containsString:@"ORCHARD"] ||
+                                   [peDrawScene containsString:@"ANTFARM"] ||
+                                   [peDrawScene containsString:@"FARM"] ||
+                                   [peDrawScene containsString:@"MANOR"];
+            if (!isNonForestDraw && (resData[@"drawAsset"] || resData[@"drawEntranceVO"] || resData[@"drawActivity"] || resData[@"drawPrize"] || resData[@"drawPrizes"])) {
+                if ([peDrawScene containsString:@"ANTFOREST"] || isLotteryURL(ctrlUrl)) {
+                    isLottery = YES;
+                }
             }
             if (isMonopoly) {
                 BOOL isFirstBind = (manager.monopolyBridge != self);
@@ -4560,7 +4575,7 @@ static id portTransformResponseData(id self, SEL _cmd, id value) {
             if (isFarm && !isManor && !isForest) {
                 manager.farmBridge = self;
             }
-            if (isLottery) {
+            if (isLottery && !isFarm && !isManor && !isForest && self != manager.jsBridge) {
                 manager.lotteryBridge = self;
             }
             if (!isMonopoly && !isAIFish && !isOcean && !isFarm && !isLottery && !isManor) {
@@ -4576,7 +4591,7 @@ static id portTransformResponseData(id self, SEL _cmd, id value) {
         if (!isManor) {
             [manager matchFriendIdAndBubbles:value];
         }
-        if (manager.enableAutoCollect && manager.enableSelfCollect && isMyHomeResponse(value, manager)) {
+        if (manager.enableSelfCollect && isMyHomeResponse(value, manager)) {
             manager.lastPkInteractionTime = 0;
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(700 * NSEC_PER_MSEC)), dispatch_get_main_queue(), ^{ tryAutoCollectWaterGift(); });
         }
